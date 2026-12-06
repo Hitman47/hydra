@@ -1,17 +1,24 @@
-export type LibraryCategory = "all" | "pc" | "classics";
+import {
+  getLibraryGameSource,
+  isSteamLibraryGame,
+  LIBRARY_SOURCES,
+  type LibrarySource,
+} from "../../../../shared/library-source.js";
 
-export type LibrarySource = "hydra" | "steam" | "epic";
+export {
+  getLibraryGameSource,
+  isLibrarySource,
+  isSteamLibraryGame,
+  LIBRARY_SOURCES,
+} from "../../../../shared/library-source.js";
+export type { LibrarySource } from "../../../../shared/library-source.js";
+
+export type LibraryCategory = "all" | "pc" | "classics";
 
 export const LIBRARY_CATEGORIES: readonly LibraryCategory[] = [
   "all",
   "pc",
   "classics",
-];
-
-export const LIBRARY_SOURCES: readonly LibrarySource[] = [
-  "hydra",
-  "steam",
-  "epic",
 ];
 
 export const LEGACY_STEAM_LIBRARY_CATEGORY = "steam_library";
@@ -44,8 +51,6 @@ export interface ProfileLibraryFilter {
 export const isLibraryCategory = (value: unknown): value is LibraryCategory =>
   LIBRARY_CATEGORIES.includes(value as LibraryCategory);
 
-export const isLibrarySource = (value: unknown): value is LibrarySource =>
-  LIBRARY_SOURCES.includes(value as LibrarySource);
 
 export const parseStoredLibrarySources = (
   value: string | null
@@ -96,20 +101,10 @@ export const readStoredLibraryFilters = (
   };
 };
 
-export const isSteamLibraryGame = (game: LibraryCategoryGame) =>
-  game.hasActiveSteamImport === true;
 
 export const isClassicsGame = (game: LibraryCategoryGame) =>
   game.shop === "launchbox";
 
-export const getLibraryGameSource = (
-  game: LibraryCategoryGame
-): LibrarySource =>
-  game.shop === "epic" && game.hasActiveEpicImport
-    ? "epic"
-    : isSteamLibraryGame(game)
-      ? "steam"
-      : "hydra";
 
 export const hasSteamLibraryGames = (games: LibraryCategoryGame[]) =>
   games.some(isSteamLibraryGame);

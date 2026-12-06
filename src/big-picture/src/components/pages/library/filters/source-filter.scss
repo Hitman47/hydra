@@ -1,0 +1,19 @@
+.library-source-filter {
+  min-width: 0;
+  flex-shrink: 0;
+
+  .dropdown-select__trigger {
+    min-width: 0;
+  }
+}
+
+.library-source-filter__popover {
+  z-index: 1000;
+}
+
+.library-source-filter__menu {
+  .checkbox {
+    min-height: 44px;
+    padding: calc(var(--spacing-unit) * 2) calc(var(--spacing-unit) * 4);
+  }
+}

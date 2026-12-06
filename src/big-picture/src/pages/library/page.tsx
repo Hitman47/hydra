@@ -1,5 +1,5 @@
-import type { LibraryGame } from "@types";
-import { getGameCatalogueIdentity, getLibraryOperationalGame } from "@shared";
+﻿import type { LibraryGame } from "@types";
+import { getGameCatalogueIdentity, getLibraryOperationalGame, type LibrarySource } from "@shared";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   useCallback,
@@ -33,6 +33,8 @@ import {
   LibraryHero,
   VerticalFocusGroup,
   LIBRARY_SECONDARY_FILTER_STORAGE_KEY,
+  LIBRARY_SOURCE_FILTER_STORAGE_KEY,
+  LIBRARY_PLATFORM_FILTER_STORAGE_KEY,
   LIBRARY_SORT_BY_STORAGE_KEY,
   LIBRARY_TAB_STORAGE_KEY,
   LIBRARY_VIEW_MODE_STORAGE_KEY,
@@ -40,6 +42,10 @@ import {
   isLibraryViewMode,
   type LibraryFilterTab,
   type LibrarySortOption,
+  getAvailableSelectedLibraryPlatforms,
+  getAvailableSelectedLibrarySources,
+  parseStoredBigPictureLibraryPlatforms,
+  parseStoredBigPictureLibrarySources,
   isLibrarySecondaryFilter,
   isLibrarySortOption,
   useLibraryFavorite,
@@ -91,6 +97,29 @@ function getInitialLibrarySecondaryFilter(): LibrarySecondaryFilter {
   );
 }
 
+function getInitialLibrarySourceFilters(): LibrarySource[] {
+  if (globalThis.window === undefined) return [];
+
+  try {
+    return parseStoredBigPictureLibrarySources(
+      globalThis.window.localStorage.getItem(LIBRARY_SOURCE_FILTER_STORAGE_KEY)
+    );
+  } catch {
+    return [];
+  }
+}
+
+function getInitialLibraryPlatformFilters(): string[] {
+  if (globalThis.window === undefined) return [];
+
+  try {
+    return parseStoredBigPictureLibraryPlatforms(
+      globalThis.window.localStorage.getItem(LIBRARY_PLATFORM_FILTER_STORAGE_KEY)
+    );
+  } catch {
+    return [];
+  }
+}
 function getInitialLibraryFilterTab(): LibraryFilterTab {
   return getInitialLibraryStoredValue(
     LIBRARY_TAB_STORAGE_KEY,
@@ -143,6 +172,8 @@ export default function LibraryPage() {
   const [filterBy, setFilterBy] = useState<LibrarySecondaryFilter>(
     getInitialLibrarySecondaryFilter
   );
+  const [selectedSources, setSelectedSources] = useState<LibrarySource[]>(getInitialLibrarySourceFilters);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(getInitialLibraryPlatformFilters);
   const [search, setSearch] = useState("");
   const [contextMenuState, setContextMenuState] =
     useState<GameContextMenuState>({
@@ -162,19 +193,32 @@ export default function LibraryPage() {
       : "all";
   const {
     groupedLibrary,
+    availableSources,
+    availablePlatforms,
     filteredLibrary,
     filterCounts,
     firstGridItemId,
     firstListItemId,
     lastPlayedGames,
-  } = useLibraryPageData(library, activeFilterTab, search, sortBy, filterBy);
+  } = useLibraryPageData(
+    library,
+    activeFilterTab,
+    search,
+    sortBy,
+    filterBy,
+    selectedSources,
+    selectedPlatforms
+  );
 
   /** Must change when sorting, secondary filter or search updates so grid/list fades. */
+  const activeSelectedSources = getAvailableSelectedLibrarySources(selectedSources, availableSources);
+  const activeSelectedPlatforms = getAvailableSelectedLibraryPlatforms(selectedPlatforms, availablePlatforms);
+
   const deferredSearchTransition = useDeferredValue(search);
 
   const firstContentItemId =
     viewMode === "list" ? firstListItemId : firstGridItemId;
-  const contentTransitionKey = `${activeFilterTab}:${viewMode}:${sortBy}:${filterBy}:${deferredSearchTransition}`;
+  const contentTransitionKey = `${activeFilterTab}:${viewMode}:${sortBy}:${filterBy}:${activeSelectedSources.join(",")}:${activeSelectedPlatforms.join(",")}:${deferredSearchTransition}`;
   const previousContentTransitionKeyRef = useRef(contentTransitionKey);
   const shouldAnimateContentChange =
     hasMountedContentRef.current &&
@@ -411,6 +455,28 @@ export default function LibraryPage() {
   }, [filterBy]);
 
   useEffect(() => {
+    try {
+      globalThis.window.localStorage.setItem(
+        LIBRARY_SOURCE_FILTER_STORAGE_KEY,
+        JSON.stringify(selectedSources)
+      );
+    } catch {
+      // Ignore storage failures and keep the in-memory source selection.
+    }
+  }, [selectedSources]);
+
+  useEffect(() => {
+    try {
+      globalThis.window.localStorage.setItem(
+        LIBRARY_PLATFORM_FILTER_STORAGE_KEY,
+        JSON.stringify(selectedPlatforms)
+      );
+    } catch {
+      // Ignore storage failures and keep the in-memory platform selection.
+    }
+  }, [selectedPlatforms]);
+
+  useEffect(() => {
     hasMountedContentRef.current = true;
     previousContentTransitionKeyRef.current = contentTransitionKey;
   }, [contentTransitionKey]);
@@ -456,6 +522,12 @@ export default function LibraryPage() {
             counts={filterCounts}
             library={groupedLibrary}
             collections={collections}
+            availableSources={availableSources}
+            selectedSources={activeSelectedSources}
+            onSelectedSourcesChange={setSelectedSources}
+            availablePlatforms={availablePlatforms}
+            selectedPlatforms={activeSelectedPlatforms}
+            onSelectedPlatformsChange={setSelectedPlatforms}
             firstContentItemId={firstContentItemId}
           />
 

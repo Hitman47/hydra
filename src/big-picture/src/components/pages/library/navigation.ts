@@ -9,6 +9,10 @@ export const LIBRARY_FILTERS_TABS_REGION_ID = "library-filters-tabs";
 export const LIBRARY_FILTERS_SEARCH_INPUT_ID = "library-filters-search-input";
 export const LIBRARY_FILTERS_SORT_SELECT_ID = "library-filters-sort-select";
 export const LIBRARY_FILTERS_FILTER_SELECT_ID = "library-filters-filter-select";
+export const LIBRARY_FILTERS_SOURCE_FILTER_BUTTON_ID = "library-filters-source-filter-button";
+export const LIBRARY_FILTERS_SOURCE_MENU_REGION_ID = "library-filters-source-menu";
+export const LIBRARY_FILTERS_PLATFORM_FILTER_BUTTON_ID = "library-filters-platform-filter-button";
+export const LIBRARY_FILTERS_PLATFORM_MENU_REGION_ID = "library-filters-platform-menu";
 export const LIBRARY_FILTERS_LIST_VIEW_BUTTON_ID =
   "library-filters-list-view-button";
 export const LIBRARY_FILTERS_GRID_VIEW_BUTTON_ID =
