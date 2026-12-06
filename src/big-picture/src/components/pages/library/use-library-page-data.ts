@@ -7,8 +7,7 @@ import {
   getFirstLibraryFocusListItemId,
 } from "./navigation";
 import {
-  filterLibraryByPlatforms,
-  filterLibraryBySources,
+  filterLibraryBySourcesAndPlatforms,
   getAvailableSelectedLibraryPlatforms,
   getAvailableSelectedLibrarySources,
   getPresentLibraryPlatforms as getPresentBigPictureLibraryPlatforms,
@@ -58,26 +57,24 @@ export function useLibraryPageData(
 
   const filteredLibrary = useMemo(() => {
     const tabFilteredLibrary = filterLibraryByTab(groupedLibrary, selectedTab);
-    // Platform selections affect LaunchBox entries only; PC entries remain visible.
-    const platformFilteredLibrary =
-      selectedTab === "moderns"
-        ? tabFilteredLibrary
-        : filterLibraryByPlatforms(
-            tabFilteredLibrary,
-            getAvailableSelectedLibraryPlatforms(
-              selectedPlatforms,
-              availablePlatforms
-            )
-          );
-
-    // Source selections affect PC entries only; LaunchBox entries remain visible.
-    const originFilteredLibrary =
+    // A single active filter restricts results to its category. When both
+    // families are selected, matching PC sources OR LaunchBox platforms remain.
+    const activeSources =
       selectedTab === "classics"
-        ? platformFilteredLibrary
-        : filterLibraryBySources(
-            platformFilteredLibrary,
-            getAvailableSelectedLibrarySources(selectedSources, availableSources)
+        ? []
+        : getAvailableSelectedLibrarySources(selectedSources, availableSources);
+    const activePlatforms =
+      selectedTab === "moderns"
+        ? []
+        : getAvailableSelectedLibraryPlatforms(
+            selectedPlatforms,
+            availablePlatforms
           );
+    const originFilteredLibrary = filterLibraryBySourcesAndPlatforms(
+      tabFilteredLibrary,
+      activeSources,
+      activePlatforms
+    );
     const secondaryFilteredLibrary = filterLibraryBySecondaryFilter(
       originFilteredLibrary,
       secondaryFilter

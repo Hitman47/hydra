@@ -99,8 +99,8 @@ export function getAvailableSelectedLibraryPlatforms(
 }
 
 /**
- * Filters grouped library entries by selected LaunchBox platform names.
- * An empty selection means all Classics platforms.
+ * Filters grouped library entries to LaunchBox games on selected platforms.
+ * When a platform is selected, PC storefront-only entries are excluded.
  */
 export function filterLibraryByPlatforms<TGame extends LibrarySourceGame>(
   games: TGame[],
@@ -110,21 +110,18 @@ export function filterLibraryByPlatforms<TGame extends LibrarySourceGame>(
 
   const selected = new Set(selectedPlatforms);
   return games.filter((game) =>
-    (game.members ?? [game]).some((member) => {
-      // A platform filter is irrelevant to PC storefront entries.
-      if (member.shop !== "launchbox") return true;
-      return (
+    (game.members ?? [game]).some(
+      (member) =>
+        member.shop === "launchbox" &&
         typeof member.platform === "string" &&
         selected.has(member.platform.trim())
-      );
-    })
+    )
   );
 }
 
 /**
- * Filters grouped library entries by the real origins of their members.
- * LaunchBox classics are deliberately retained: PC storefront filters do not
- * classify or hide console games.
+ * Filters grouped library entries to PC games from the selected sources.
+ * When a source is selected, LaunchBox-only classics are excluded.
  */
 export function filterLibraryBySources<TGame extends LibrarySourceGame>(
   games: TGame[],
@@ -135,11 +132,45 @@ export function filterLibraryBySources<TGame extends LibrarySourceGame>(
   const selected = new Set(selectedSources);
 
   return games.filter((game) =>
-    (game.members ?? [game]).some(
-      (member) =>
-        // A PC source filter is irrelevant to LaunchBox classics.
-        member.shop === "launchbox" ||
-        getLibraryGameSources(member).some((source) => selected.has(source))
-    )
+    getLibraryGameSources(game).some((source) => selected.has(source))
+  );
+}
+
+/**
+ * Applies source and platform selections to the same library view.
+ * A single active filter restricts the result to its own game category.
+ * When both are active, matching PC games OR matching LaunchBox games remain.
+ */
+export function filterLibraryBySourcesAndPlatforms<
+  TGame extends LibrarySourceGame,
+>(
+  games: TGame[],
+  selectedSources: readonly LibrarySource[],
+  selectedPlatforms: readonly string[]
+): TGame[] {
+  if (selectedSources.length === 0) {
+    return filterLibraryByPlatforms(games, selectedPlatforms);
+  }
+
+  if (selectedPlatforms.length === 0) {
+    return filterLibraryBySources(games, selectedSources);
+  }
+
+  const selectedSourcesSet = new Set(selectedSources);
+  const selectedPlatformsSet = new Set(selectedPlatforms);
+
+  return games.filter((game) =>
+    (game.members ?? [game]).some((member) => {
+      if (member.shop === "launchbox") {
+        return (
+          typeof member.platform === "string" &&
+          selectedPlatformsSet.has(member.platform.trim())
+        );
+      }
+
+      return getLibraryGameSources(member).some((source) =>
+        selectedSourcesSet.has(source)
+      );
+    })
   );
 }
