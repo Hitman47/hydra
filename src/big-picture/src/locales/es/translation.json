@@ -1,5 +1,8 @@
-{
+﻿{
   "exact": {
+    "library_sources_filter": "Filtrar juegos por origen",
+    "library_platforms_all": "Todas las plataformas",
+    "library_sources_all": "Todos los orígenes",
     ", using the same surface and expand animation as the migrated component.": ", usando la misma superficie y animación de expansión que el componente migrado.",
     "0 B": "0 B",
     "0 B/s": "0 B/s",

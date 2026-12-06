@@ -104,7 +104,7 @@ export function useLibraryGridLayout(itemCount: number) {
     };
   }, [itemCount]);
 
-  return useMemo(
+  const style = useMemo(
     () =>
       ({
         "--library-focus-grid-column-count": `${layout.columnCount}`,
@@ -112,4 +112,6 @@ export function useLibraryGridLayout(itemCount: number) {
       }) as CSSProperties,
     [layout]
   );
+
+  return { style, columnCount: layout.columnCount };
 }

@@ -1,4 +1,4 @@
-export const SETTINGS_CATEGORY_STORAGE_KEY = "settings-category";
+﻿export const SETTINGS_CATEGORY_STORAGE_KEY = "settings-category";
 export const SETTINGS_EMULATION_VIEW_STORAGE_KEY = "settings-emulation-view";
 export const SETTINGS_EMULATOR_TAB_STORAGE_KEY = "settings-emulator-tab";
 export const SETTINGS_RETROARCH_TAB_STORAGE_KEY = "settings-retroarch-tab";
@@ -45,6 +45,8 @@ const FILTER_SESSION_SCOPED_KEYS = [
   GAME_SCREENSHOT_SORT_STORAGE_KEY,
   "hydra:big-picture:library-sort-by",
   "hydra:big-picture:library-filter-by",
+  "hydra:big-picture:library-sources",
+  "hydra:big-picture:library-platforms",
   "hydra:big-picture:library-tab",
   "hydra:big-picture:sidebar-library-filter",
 ];

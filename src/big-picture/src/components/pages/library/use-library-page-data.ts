@@ -1,11 +1,17 @@
 import type { LibraryGame } from "@types";
-import { groupLibraryGames } from "@shared";
+import { getPresentLibrarySources, groupLibraryGames, type LibrarySource } from "@shared";
 import { useDeferredValue, useMemo } from "react";
 import { useRunningGameIds } from "../../../hooks/use-running-game-ids.hook";
 import {
   getFirstLibraryFocusGridItemId,
   getFirstLibraryFocusListItemId,
 } from "./navigation";
+import {
+  filterLibraryBySourcesAndPlatforms,
+  getAvailableSelectedLibraryPlatforms,
+  getAvailableSelectedLibrarySources,
+  getPresentLibraryPlatforms as getPresentBigPictureLibraryPlatforms,
+} from "./library-source-filter";
 import {
   filterLibraryByTab,
   filterLibraryBySecondaryFilter,
@@ -24,7 +30,9 @@ export function useLibraryPageData(
   selectedTab: LibraryFilterTab,
   search: string,
   sortBy: LibrarySortOption,
-  secondaryFilter: LibrarySecondaryFilter
+  secondaryFilter: LibrarySecondaryFilter,
+  selectedSources: readonly LibrarySource[],
+  selectedPlatforms: readonly string[]
 ) {
   const deferredSearch = useDeferredValue(search);
   const runningGameIds = useRunningGameIds();
@@ -33,14 +41,42 @@ export function useLibraryPageData(
     [library, runningGameIds]
   );
 
+  const availableSources = useMemo(
+    () => getPresentLibrarySources(groupedLibrary),
+    [groupedLibrary]
+  );
+
+  const availablePlatforms = useMemo(
+    () => getPresentBigPictureLibraryPlatforms(groupedLibrary),
+    [groupedLibrary]
+  );
+
   const lastPlayedSortedLibrary = useMemo(() => {
     return [...groupedLibrary].sort(sortByLastPlayed);
   }, [groupedLibrary]);
 
   const filteredLibrary = useMemo(() => {
     const tabFilteredLibrary = filterLibraryByTab(groupedLibrary, selectedTab);
-    const secondaryFilteredLibrary = filterLibraryBySecondaryFilter(
+    // A single active filter restricts results to its category. When both
+    // families are selected, matching PC sources OR LaunchBox platforms remain.
+    const activeSources =
+      selectedTab === "classics"
+        ? []
+        : getAvailableSelectedLibrarySources(selectedSources, availableSources);
+    const activePlatforms =
+      selectedTab === "moderns"
+        ? []
+        : getAvailableSelectedLibraryPlatforms(
+            selectedPlatforms,
+            availablePlatforms
+          );
+    const originFilteredLibrary = filterLibraryBySourcesAndPlatforms(
       tabFilteredLibrary,
+      activeSources,
+      activePlatforms
+    );
+    const secondaryFilteredLibrary = filterLibraryBySecondaryFilter(
+      originFilteredLibrary,
       secondaryFilter
     );
     const searchFilteredLibrary = secondaryFilteredLibrary.filter((game) =>
@@ -48,7 +84,7 @@ export function useLibraryPageData(
     );
 
     return sortLibraryGames(searchFilteredLibrary, sortBy);
-  }, [deferredSearch, groupedLibrary, secondaryFilter, selectedTab, sortBy]);
+  }, [availablePlatforms, availableSources, deferredSearch, groupedLibrary, secondaryFilter, selectedPlatforms, selectedSources, selectedTab, sortBy]);
 
   const filterCounts = useMemo(() => {
     return getLibraryFilterCounts(groupedLibrary);
@@ -68,6 +104,8 @@ export function useLibraryPageData(
 
   return {
     groupedLibrary,
+    availableSources,
+    availablePlatforms,
     filteredLibrary,
     filterCounts,
     firstGridItemId,

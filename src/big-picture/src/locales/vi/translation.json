@@ -1,5 +1,8 @@
-{
+﻿{
   "exact": {
+    "library_sources_filter": "Lọc trò chơi theo nguồn",
+    "library_platforms_all": "Tất cả nền tảng",
+    "library_sources_all": "Tất cả nguồn",
     ", using the same surface and expand animation as the migrated component.": ", sử dụng cùng bề mặt và hoạt ảnh mở rộng như thành phần đã chuyển đổi.",
     "0 B": "0 B",
     "17.9 GB left on disk": "Còn 17.9 GB trên ổ đĩa",

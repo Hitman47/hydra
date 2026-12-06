@@ -28,6 +28,7 @@ const DROPDOWN_MENU_OFFSET = 8;
 const DROPDOWN_MIN_WIDTH = 220;
 const DROPDOWN_VIEWPORT_MARGIN = 16;
 const DROPDOWN_MAX_HEIGHT = 360;
+const STATIC_PANEL_AUTO_UPDATE_OPTIONS = { animationFrame: false };
 
 export interface DropdownSelectOption<TValue extends string = string> {
   value: TValue;
@@ -219,6 +220,7 @@ export function DropdownSelect<TValue extends string = string>({
     reference: referenceRef.current,
     placement: "bottom",
     middleware: floatingMiddleware,
+    autoUpdateOptions: STATIC_PANEL_AUTO_UPDATE_OPTIONS,
   });
 
   useEffect(() => {

@@ -12,7 +12,7 @@ import {
 } from "../../common";
 import { getBigPictureGameDetailsPath } from "../../../helpers";
 import type { FocusOverrides } from "../../../services";
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   getLibraryFocusGridItemId,
@@ -29,6 +29,8 @@ import { useNavigationIsFocused } from "../../../stores";
 export interface VerticalLibraryGameCardProps {
   game: LibraryGame;
   navigationOverrides?: FocusOverrides;
+  registerNavigationNode?: boolean;
+  registerItemActions?: boolean;
   contextMenuOpen?: boolean;
   onOpenContextMenu?: (
     game: LibraryGame,
@@ -40,6 +42,8 @@ export interface VerticalLibraryGameCardProps {
 export interface HorizontalLibraryGameListCardProps {
   game: LibraryGame;
   navigationOverrides?: FocusOverrides;
+  registerNavigationNode?: boolean;
+  registerItemActions?: boolean;
   contextMenuOpen?: boolean;
   onOpenContextMenu?: (
     game: LibraryGame,
@@ -107,9 +111,11 @@ function LibraryCatalogueBadge({
   );
 }
 
-export function VerticalLibraryGameCard({
+export const VerticalLibraryGameCard = memo(function VerticalLibraryGameCard({
   game,
   navigationOverrides,
+  registerNavigationNode = true,
+  registerItemActions = true,
   contextMenuOpen = false,
   onOpenContextMenu,
 }: Readonly<VerticalLibraryGameCardProps>) {
@@ -186,6 +192,8 @@ export function VerticalLibraryGameCard({
         },
       }}
       navigationOverrides={navigationOverrides}
+      registerNavigationNode={registerNavigationNode}
+      registerItemActions={registerItemActions}
     >
       <VerticalGameCard
         className={
@@ -232,11 +240,13 @@ export function VerticalLibraryGameCard({
       />
     </FocusItem>
   );
-}
+});
 
-export function HorizontalLibraryGameListCard({
+export const HorizontalLibraryGameListCard = memo(function HorizontalLibraryGameListCard({
   game,
   navigationOverrides,
+  registerNavigationNode = true,
+  registerItemActions = true,
   contextMenuOpen = false,
   onOpenContextMenu,
 }: Readonly<HorizontalLibraryGameListCardProps>) {
@@ -306,6 +316,8 @@ export function HorizontalLibraryGameListCard({
         },
       }}
       navigationOverrides={navigationOverrides}
+      registerNavigationNode={registerNavigationNode}
+      registerItemActions={registerItemActions}
     >
       <HorizontalLibraryGameCard
         className={
@@ -352,4 +364,4 @@ export function HorizontalLibraryGameListCard({
       />
     </FocusItem>
   );
-}
+});

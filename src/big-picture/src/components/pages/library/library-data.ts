@@ -1,4 +1,4 @@
-import type { LibraryGame } from "@types";
+﻿import type { LibraryGame } from "@types";
 import { getDisplayedPlayTimeInMilliseconds } from "@shared";
 
 export const BUILTIN_LIBRARY_TABS = [
@@ -35,6 +35,10 @@ export const LIBRARY_VIEW_MODE_STORAGE_KEY =
 export const LIBRARY_SORT_BY_STORAGE_KEY = "hydra:big-picture:library-sort-by";
 export const LIBRARY_SECONDARY_FILTER_STORAGE_KEY =
   "hydra:big-picture:library-filter-by";
+export const LIBRARY_SOURCE_FILTER_STORAGE_KEY =
+  "hydra:big-picture:library-sources";
+export const LIBRARY_PLATFORM_FILTER_STORAGE_KEY =
+  "hydra:big-picture:library-platforms";
 export const LIBRARY_TAB_STORAGE_KEY = "hydra:big-picture:library-tab";
 
 export interface LibraryFilterCounts {

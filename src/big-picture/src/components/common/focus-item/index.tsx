@@ -39,6 +39,8 @@ interface FocusItemProps {
   navigationState?: NavigationNodeState;
   navigationOrder?: number;
   navigationOverrides?: FocusOverrides;
+  registerNavigationNode?: boolean;
+  registerItemActions?: boolean;
   stealFocusOnAppear?: boolean;
   asChild?: boolean;
   children: ReactNode;
@@ -51,6 +53,8 @@ export function FocusItem({
   navigationState: navigationStateProp = "active",
   navigationOrder,
   navigationOverrides,
+  registerNavigationNode = true,
+  registerItemActions = true,
   stealFocusOnAppear = false,
   asChild = false,
   children,
@@ -92,7 +96,7 @@ export function FocusItem({
   }
 
   useEffect(() => {
-    if (isMeasurement) return;
+    if (isMeasurement || !registerNavigationNode) return;
 
     return navigation.registerNavigationNode({
       id: resolvedId,
@@ -103,9 +107,11 @@ export function FocusItem({
       navigationOverrides: initialNavigationOverridesRef.current,
       getElement: () => ref.current,
     });
-  }, [layerId, navigation, regionId, resolvedId]);
+  }, [layerId, navigation, regionId, registerNavigationNode, resolvedId]);
 
   useEffect(() => {
+    if (!registerNavigationNode) return;
+
     navigation.updateNavigationNode(resolvedId, {
       navigationState: effectiveNavigationState,
       navigationOrder,
@@ -113,6 +119,7 @@ export function FocusItem({
     });
   }, [
     navigation,
+    registerNavigationNode,
     effectiveNavigationState,
     navigationOrder,
     navigationOverrides,
@@ -157,14 +164,14 @@ export function FocusItem({
   ]);
 
   useEffect(() => {
-    if (isMeasurement) return;
+    if (isMeasurement || !registerItemActions) return;
 
     return navigationItemActions.registerItemActions({
       itemId: resolvedId,
       actions: resolvedActions,
       getElement: () => ref.current,
     });
-  }, [navigationItemActions, resolvedActions, resolvedId]);
+  }, [navigationItemActions, registerItemActions, resolvedActions, resolvedId]);
 
   useEffect(() => {
     if (!isFocused) return;

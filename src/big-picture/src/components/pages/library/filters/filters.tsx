@@ -2,6 +2,7 @@ import "./filters.scss";
 
 import type { GameCollection, LibraryGame } from "@types";
 import { useMemo } from "react";
+import type { LibrarySource } from "@shared";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -15,6 +16,7 @@ import {
   Tabs,
   type TabsItem,
 } from "../../../common";
+import { LibraryMultiSelectFilter } from "./source-filter";
 import {
   FunnelIcon,
   ListDashesIcon,
@@ -27,10 +29,12 @@ import { BIG_PICTURE_SIDEBAR_ITEM_IDS } from "../../../../layout";
 import {
   getLibraryFiltersTabFocusId,
   LIBRARY_FILTERS_FILTER_SELECT_ID,
+  LIBRARY_FILTERS_PLATFORM_FILTER_BUTTON_ID,
   LIBRARY_FILTERS_GRID_VIEW_BUTTON_ID,
   LIBRARY_FILTERS_LIST_VIEW_BUTTON_ID,
   LIBRARY_FILTERS_SEARCH_INPUT_ID,
   LIBRARY_FILTERS_SORT_SELECT_ID,
+  LIBRARY_FILTERS_SOURCE_FILTER_BUTTON_ID,
   LIBRARY_FILTERS_TOOLBAR_REGION_ID,
   LIBRARY_HERO_ACTIONS_REGION_ID,
 } from "../navigation";
@@ -86,6 +90,12 @@ export interface LibraryFiltersProps {
   counts: LibraryFilterCounts;
   library: LibraryGame[];
   collections: GameCollection[];
+  availableSources: readonly LibrarySource[];
+  selectedSources: readonly LibrarySource[];
+  onSelectedSourcesChange: (sources: LibrarySource[]) => void;
+  availablePlatforms: readonly string[];
+  selectedPlatforms: readonly string[];
+  onSelectedPlatformsChange: (platforms: string[]) => void;
   firstContentItemId?: string | null;
 }
 
@@ -103,9 +113,19 @@ export function LibraryFilters({
   counts,
   library,
   collections,
+  availableSources,
+  selectedSources,
+  onSelectedSourcesChange,
+  availablePlatforms,
+  selectedPlatforms,
+  onSelectedPlatformsChange,
   firstContentItemId = null,
 }: Readonly<LibraryFiltersProps>) {
   const { t } = useTranslation("big_picture");
+  const showPlatformFilter = selectedTab !== "moderns";
+  const showSourceFilter = selectedTab !== "classics";
+  const hasPlatformFilter = showPlatformFilter && availablePlatforms.length > 0;
+  const hasSourceFilter = showSourceFilter && availableSources.length > 0;
   const tabDownOverride = useMemo(
     () =>
       firstContentItemId
@@ -248,6 +268,50 @@ export function LibraryFilters({
       type: "item",
       itemId: LIBRARY_FILTERS_SORT_SELECT_ID,
     },
+    right: hasPlatformFilter
+      ? {
+          type: "item",
+          itemId: LIBRARY_FILTERS_PLATFORM_FILTER_BUTTON_ID,
+        }
+      : hasSourceFilter
+        ? {
+            type: "item",
+            itemId: LIBRARY_FILTERS_SOURCE_FILTER_BUTTON_ID,
+          }
+        : {
+            type: "item",
+            itemId: LIBRARY_FILTERS_LIST_VIEW_BUTTON_ID,
+          },
+    up: toolbarUpOverride,
+    down: toolbarDownOverride,
+  };
+  const platformFilterNavigationOverrides: FocusOverrides = {
+    left: {
+      type: "item",
+      itemId: LIBRARY_FILTERS_FILTER_SELECT_ID,
+    },
+    right: hasSourceFilter
+      ? {
+          type: "item",
+          itemId: LIBRARY_FILTERS_SOURCE_FILTER_BUTTON_ID,
+        }
+      : {
+          type: "item",
+          itemId: LIBRARY_FILTERS_LIST_VIEW_BUTTON_ID,
+        },
+    up: toolbarUpOverride,
+    down: toolbarDownOverride,
+  };
+  const sourceFilterNavigationOverrides: FocusOverrides = {
+    left: hasPlatformFilter
+      ? {
+          type: "item",
+          itemId: LIBRARY_FILTERS_PLATFORM_FILTER_BUTTON_ID,
+        }
+      : {
+          type: "item",
+          itemId: LIBRARY_FILTERS_FILTER_SELECT_ID,
+        },
     right: {
       type: "item",
       itemId: LIBRARY_FILTERS_LIST_VIEW_BUTTON_ID,
@@ -256,10 +320,20 @@ export function LibraryFilters({
     down: toolbarDownOverride,
   };
   const listViewNavigationOverrides: FocusOverrides = {
-    left: {
-      type: "item",
-      itemId: LIBRARY_FILTERS_FILTER_SELECT_ID,
-    },
+    left: hasSourceFilter
+      ? {
+          type: "item",
+          itemId: LIBRARY_FILTERS_SOURCE_FILTER_BUTTON_ID,
+        }
+      : hasPlatformFilter
+        ? {
+            type: "item",
+            itemId: LIBRARY_FILTERS_PLATFORM_FILTER_BUTTON_ID,
+          }
+        : {
+            type: "item",
+            itemId: LIBRARY_FILTERS_FILTER_SELECT_ID,
+          },
     right: {
       type: "item",
       itemId: LIBRARY_FILTERS_GRID_VIEW_BUTTON_ID,
@@ -329,6 +403,30 @@ export function LibraryFilters({
             options={FILTER_OPTIONS}
             onValueChange={onFilterByChange}
           />
+
+          {showPlatformFilter ? (
+            <LibraryMultiSelectFilter
+              options={availablePlatforms}
+              selectedOptions={selectedPlatforms}
+              onSelectedOptionsChange={onSelectedPlatformsChange}
+              filterLabel={t("Platforms")}
+              allLabel={t("library_platforms_all")}
+              isPlatformFilter
+              navigationOverrides={platformFilterNavigationOverrides}
+            />
+          ) : null}
+
+          {showSourceFilter ? (
+            <LibraryMultiSelectFilter
+              options={availableSources}
+              selectedOptions={selectedSources}
+              onSelectedOptionsChange={onSelectedSourcesChange}
+              filterLabel={t("Sources")}
+              allLabel={t("library_sources_all")}
+              isPlatformFilter={false}
+              navigationOverrides={sourceFilterNavigationOverrides}
+            />
+          ) : null}
         </div>
 
         <div className="library-filters__view-actions">

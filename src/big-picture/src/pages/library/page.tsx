@@ -1,9 +1,7 @@
-import type { LibraryGame } from "@types";
-import { getGameCatalogueIdentity, getLibraryOperationalGame } from "@shared";
-import { AnimatePresence, motion } from "framer-motion";
+﻿import type { LibraryGame } from "@types";
+import { getGameCatalogueIdentity, getLibraryOperationalGame, type LibrarySource } from "@shared";
 import {
   useCallback,
-  useDeferredValue,
   useEffect,
   useRef,
   useState,
@@ -33,6 +31,8 @@ import {
   LibraryHero,
   VerticalFocusGroup,
   LIBRARY_SECONDARY_FILTER_STORAGE_KEY,
+  LIBRARY_SOURCE_FILTER_STORAGE_KEY,
+  LIBRARY_PLATFORM_FILTER_STORAGE_KEY,
   LIBRARY_SORT_BY_STORAGE_KEY,
   LIBRARY_TAB_STORAGE_KEY,
   LIBRARY_VIEW_MODE_STORAGE_KEY,
@@ -40,6 +40,10 @@ import {
   isLibraryViewMode,
   type LibraryFilterTab,
   type LibrarySortOption,
+  getAvailableSelectedLibraryPlatforms,
+  getAvailableSelectedLibrarySources,
+  parseStoredBigPictureLibraryPlatforms,
+  parseStoredBigPictureLibrarySources,
   isLibrarySecondaryFilter,
   isLibrarySortOption,
   useLibraryFavorite,
@@ -91,6 +95,29 @@ function getInitialLibrarySecondaryFilter(): LibrarySecondaryFilter {
   );
 }
 
+function getInitialLibrarySourceFilters(): LibrarySource[] {
+  if (globalThis.window === undefined) return [];
+
+  try {
+    return parseStoredBigPictureLibrarySources(
+      globalThis.window.localStorage.getItem(LIBRARY_SOURCE_FILTER_STORAGE_KEY)
+    );
+  } catch {
+    return [];
+  }
+}
+
+function getInitialLibraryPlatformFilters(): string[] {
+  if (globalThis.window === undefined) return [];
+
+  try {
+    return parseStoredBigPictureLibraryPlatforms(
+      globalThis.window.localStorage.getItem(LIBRARY_PLATFORM_FILTER_STORAGE_KEY)
+    );
+  } catch {
+    return [];
+  }
+}
 function getInitialLibraryFilterTab(): LibraryFilterTab {
   return getInitialLibraryStoredValue(
     LIBRARY_TAB_STORAGE_KEY,
@@ -118,7 +145,6 @@ function getInitialLibraryStoredValue<TValue extends string>(
 }
 
 export default function LibraryPage() {
-  const hasMountedContentRef = useRef(false);
   const downloadModalRestoreFocusIdRef = useRef<string | null>(null);
   const settingsModalRestoreFocusIdRef = useRef<string | null>(null);
   const navigate = useNavigate();
@@ -143,6 +169,8 @@ export default function LibraryPage() {
   const [filterBy, setFilterBy] = useState<LibrarySecondaryFilter>(
     getInitialLibrarySecondaryFilter
   );
+  const [selectedSources, setSelectedSources] = useState<LibrarySource[]>(getInitialLibrarySourceFilters);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(getInitialLibraryPlatformFilters);
   const [search, setSearch] = useState("");
   const [contextMenuState, setContextMenuState] =
     useState<GameContextMenuState>({
@@ -162,23 +190,29 @@ export default function LibraryPage() {
       : "all";
   const {
     groupedLibrary,
+    availableSources,
+    availablePlatforms,
     filteredLibrary,
     filterCounts,
     firstGridItemId,
     firstListItemId,
     lastPlayedGames,
-  } = useLibraryPageData(library, activeFilterTab, search, sortBy, filterBy);
+  } = useLibraryPageData(
+    library,
+    activeFilterTab,
+    search,
+    sortBy,
+    filterBy,
+    selectedSources,
+    selectedPlatforms
+  );
 
-  /** Must change when sorting, secondary filter or search updates so grid/list fades. */
-  const deferredSearchTransition = useDeferredValue(search);
+  const activeSelectedSources = getAvailableSelectedLibrarySources(selectedSources, availableSources);
+  const activeSelectedPlatforms = getAvailableSelectedLibraryPlatforms(selectedPlatforms, availablePlatforms);
+
 
   const firstContentItemId =
     viewMode === "list" ? firstListItemId : firstGridItemId;
-  const contentTransitionKey = `${activeFilterTab}:${viewMode}:${sortBy}:${filterBy}:${deferredSearchTransition}`;
-  const previousContentTransitionKeyRef = useRef(contentTransitionKey);
-  const shouldAnimateContentChange =
-    hasMountedContentRef.current &&
-    previousContentTransitionKeyRef.current !== contentTransitionKey;
 
   const refreshLibraryData = useCallback(async () => {
     await Promise.all([updateLibrary(), loadCollections()]);
@@ -411,9 +445,26 @@ export default function LibraryPage() {
   }, [filterBy]);
 
   useEffect(() => {
-    hasMountedContentRef.current = true;
-    previousContentTransitionKeyRef.current = contentTransitionKey;
-  }, [contentTransitionKey]);
+    try {
+      globalThis.window.localStorage.setItem(
+        LIBRARY_SOURCE_FILTER_STORAGE_KEY,
+        JSON.stringify(selectedSources)
+      );
+    } catch {
+      // Ignore storage failures and keep the in-memory source selection.
+    }
+  }, [selectedSources]);
+
+  useEffect(() => {
+    try {
+      globalThis.window.localStorage.setItem(
+        LIBRARY_PLATFORM_FILTER_STORAGE_KEY,
+        JSON.stringify(selectedPlatforms)
+      );
+    } catch {
+      // Ignore storage failures and keep the in-memory platform selection.
+    }
+  }, [selectedPlatforms]);
 
   if (library.length === 0 && lastPlayedGames.length === 0) {
     return (
@@ -456,6 +507,12 @@ export default function LibraryPage() {
             counts={filterCounts}
             library={groupedLibrary}
             collections={collections}
+            availableSources={availableSources}
+            selectedSources={activeSelectedSources}
+            onSelectedSourcesChange={setSelectedSources}
+            availablePlatforms={availablePlatforms}
+            selectedPlatforms={activeSelectedPlatforms}
+            onSelectedPlatformsChange={setSelectedPlatforms}
             firstContentItemId={firstContentItemId}
           />
 
@@ -471,28 +528,7 @@ export default function LibraryPage() {
               }
             />
           ) : (
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={contentTransitionKey}
-                layout={shouldAnimateContentChange}
-                className="library-page__content-transition"
-                initial={
-                  shouldAnimateContentChange ? { opacity: 0, y: 10 } : false
-                }
-                animate={{ opacity: 1, y: 0 }}
-                exit={
-                  shouldAnimateContentChange ? { opacity: 0, y: -6 } : undefined
-                }
-                transition={
-                  shouldAnimateContentChange
-                    ? {
-                        opacity: { duration: 0.18, ease: "easeOut" },
-                        y: { duration: 0.18, ease: "easeOut" },
-                        layout: { duration: 0.22, ease: "easeOut" },
-                      }
-                    : undefined
-                }
-              >
+            <div className="library-page__content-transition">
                 {viewMode === "list" ? (
                   <LibraryFocusList
                     games={filteredLibrary}
@@ -514,8 +550,7 @@ export default function LibraryPage() {
                     onOpenContextMenu={handleOpenGameContextMenu}
                   />
                 )}
-              </motion.div>
-            </AnimatePresence>
+            </div>
           )}
         </VerticalFocusGroup>
       </section>
