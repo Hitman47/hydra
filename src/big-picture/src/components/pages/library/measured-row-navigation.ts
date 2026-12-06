@@ -1,23 +1,19 @@
 import type { LibraryGame } from "@types";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { FocusOverrides } from "../../../services";
 import { LIBRARY_FILTERS_TOOLBAR_REGION_ID } from "./navigation";
-import {
-  groupItemsIntoRows,
-  getClosestItemByCenterX,
-} from "../../../helpers/row-navigation-utils";
+import { BIG_PICTURE_SIDEBAR_REGION_ID } from "../../../layout/navigation";
+import { getClosestItemByCenterX } from "../../../helpers/row-navigation-utils";
 
 interface ItemPosition {
   id: string;
-  top: number;
-  left: number;
   centerX: number;
 }
 
 interface UseMeasuredRowNavigationParams {
   games: LibraryGame[];
   getItemId: (gameId: string) => string;
-  regionId: string;
+  columnCount: number;
 }
 
 function buildFocusOverridesForItem(
@@ -34,32 +30,22 @@ function buildFocusOverridesForItem(
 
   return {
     ...(leftItem
-      ? {
-          left: {
-            type: "item" as const,
-            itemId: leftItem.id,
-          },
-        }
-      : {}),
+      ? { left: { type: "item" as const, itemId: leftItem.id } }
+      : rowIndex === 0
+        ? {
+            left: {
+              type: "region" as const,
+              regionId: BIG_PICTURE_SIDEBAR_REGION_ID,
+              entryDirection: "right" as const,
+              preferRememberedFocus: true,
+            },
+          }
+        : { left: { type: "block" as const } }),
     ...(rightItem
-      ? {
-          right: {
-            type: "item" as const,
-            itemId: rightItem.id,
-          },
-        }
-      : {
-          right: {
-            type: "block" as const,
-          },
-        }),
+      ? { right: { type: "item" as const, itemId: rightItem.id } }
+      : { right: { type: "block" as const } }),
     ...(upItem
-      ? {
-          up: {
-            type: "item" as const,
-            itemId: upItem.id,
-          },
-        }
+      ? { up: { type: "item" as const, itemId: upItem.id } }
       : {
           up: {
             type: "region" as const,
@@ -68,17 +54,8 @@ function buildFocusOverridesForItem(
           },
         }),
     ...(downItem
-      ? {
-          down: {
-            type: "item" as const,
-            itemId: downItem.id,
-          },
-        }
-      : {
-          down: {
-            type: "block" as const,
-          },
-        }),
+      ? { down: { type: "item" as const, itemId: downItem.id } }
+      : { down: { type: "block" as const } }),
   };
 }
 
@@ -103,80 +80,27 @@ function buildOverridesMapFromRows(rows: ItemPosition[][]) {
   return nextOverridesByItemId;
 }
 
+/**
+ * The library uses fixed CSS grid columns. Build focus neighbours from the
+ * same row-major order instead of measuring every card in the DOM.
+ */
 export function useMeasuredRowNavigation({
   games,
   getItemId,
-  regionId,
+  columnCount,
 }: Readonly<UseMeasuredRowNavigationParams>) {
-  const [overridesByItemId, setOverridesByItemId] = useState<
-    Record<string, FocusOverrides>
-  >({});
+  return useMemo(() => {
+    const columns = Math.max(1, Math.floor(columnCount) || 1);
+    const rows: ItemPosition[][] = [];
 
-  const itemIds = useMemo(() => {
-    return games.map((game) => getItemId(game.id));
-  }, [games, getItemId]);
-
-  useEffect(() => {
-    if (itemIds.length === 0) {
-      setOverridesByItemId({});
-      return;
+    for (let index = 0; index < games.length; index += columns) {
+      const row = games.slice(index, index + columns).map((game, columnIndex) => ({
+        id: getItemId(game.id),
+        centerX: columnIndex,
+      }));
+      rows.push(row);
     }
 
-    let animationFrameId = 0;
-    let resizeObserver: ResizeObserver | null = null;
-
-    const computeOverrides = () => {
-      const items = itemIds
-        .map((id) => {
-          const element = globalThis.document.getElementById(id);
-          const rect = element?.getBoundingClientRect();
-
-          if (!element || !rect) return null;
-
-          return {
-            id,
-            top: rect.top,
-            left: rect.left,
-            centerX: rect.left + rect.width / 2,
-          };
-        })
-        .filter((item): item is ItemPosition => item !== null);
-
-      const rows = groupItemsIntoRows(items);
-      setOverridesByItemId(buildOverridesMapFromRows(rows));
-    };
-
-    const scheduleCompute = () => {
-      globalThis.cancelAnimationFrame(animationFrameId);
-      animationFrameId = globalThis.requestAnimationFrame(computeOverrides);
-    };
-
-    scheduleCompute();
-    globalThis.addEventListener("resize", scheduleCompute);
-
-    const containerElement = globalThis.document.querySelector(
-      `[data-focus-region-id="${regionId}"]`
-    );
-
-    if (containerElement instanceof HTMLElement) {
-      resizeObserver = new ResizeObserver(scheduleCompute);
-      resizeObserver.observe(containerElement);
-
-      itemIds.forEach((id) => {
-        const itemElement = globalThis.document.getElementById(id);
-
-        if (!itemElement) return;
-
-        resizeObserver?.observe(itemElement);
-      });
-    }
-
-    return () => {
-      globalThis.cancelAnimationFrame(animationFrameId);
-      globalThis.removeEventListener("resize", scheduleCompute);
-      resizeObserver?.disconnect();
-    };
-  }, [itemIds, regionId]);
-
-  return overridesByItemId;
+    return buildOverridesMapFromRows(rows);
+  }, [columnCount, games, getItemId]);
 }

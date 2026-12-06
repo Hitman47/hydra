@@ -149,6 +149,13 @@ export class NavigationService {
     PendingInitialFocusRequest
   >();
   private pendingRequestedFocusId: string | null = null;
+  private structureVersion = 0;
+  private debugStructureCache: {
+    version: number;
+    nodeIds: string[];
+    regionIds: string[];
+    layerIds: string[];
+  } | null = null;
 
   public constructor() {
     this.layers.set(ROOT_NAVIGATION_LAYER_ID, {
@@ -213,6 +220,7 @@ export class NavigationService {
           : () => restoreFocusOnUnmount ?? true,
     });
 
+    this.markStructureChanged();
     this.layerStack.push(layer.id);
     this.reconcileLayerRootRegion(layer.id);
     this.currentFocusId = null;
@@ -232,6 +240,7 @@ export class NavigationService {
 
       this.pendingInitialFocusByLayerId.delete(layer.id);
       this.layers.delete(layer.id);
+      this.markStructureChanged();
 
       if (wasActiveLayer) {
         this.currentFocusId = registeredLayer.restoreFocusOnUnmount()
@@ -318,6 +327,7 @@ export class NavigationService {
     };
 
     this.regions.set(region.id, regionRecord);
+    this.markStructureChanged();
     this.ensureRegionChildren(region.id);
 
     if (regionRecord.parentRegionId) {
@@ -356,6 +366,7 @@ export class NavigationService {
       }
 
       this.regions.delete(region.id);
+      this.markStructureChanged();
       this.regionChildren.delete(region.id);
       this.reconcileLayerRootRegion(registeredRegion.layerId);
       this.tryResolvePendingInitialFocus(registeredRegion.layerId);
@@ -424,6 +435,7 @@ export class NavigationService {
       return;
     }
 
+    this.markStructureChanged();
     this.regions.set(regionId, {
       ...registeredRegion,
       navigationOrder: nextNavigationOrder,
@@ -476,6 +488,7 @@ export class NavigationService {
       navigationOverrides: node.navigationOverrides,
       getElement: node.getElement,
     });
+    this.markStructureChanged();
     this.ensureRegionChildren(node.regionId);
     this.appendChildTarget(node.regionId, {
       type: "node",
@@ -512,6 +525,7 @@ export class NavigationService {
       if (!registeredNode) return;
 
       this.nodes.delete(node.id);
+      this.markStructureChanged();
       this.removeChildTarget(registeredNode.regionId, {
         type: "node",
         id: node.id,
@@ -532,6 +546,181 @@ export class NavigationService {
     };
   }
 
+
+  public registerNavigationNodes(
+    nodes: readonly (Omit<FocusNode, "layerId"> & { layerId?: string })[]
+  ) {
+    if (nodes.length === 0) return () => {};
+
+    const ids = new Set<string>();
+    const regionIds = new Set<string>();
+    const layerIds = new Set<string>();
+    const firstNodes: FocusNode[] = [];
+
+    for (const node of nodes) {
+      if (this.nodes.has(node.id) || ids.has(node.id)) {
+        throw new Error(`Focus node "${node.id}" is already registered.`);
+      }
+
+      const region = this.regions.get(node.regionId);
+      if (!region) {
+        throw new Error(
+          `Focus region "${node.regionId}" must be registered before its virtual nodes.`
+        );
+      }
+
+      const layerId = node.layerId ?? region.layerId;
+      if (layerId !== region.layerId) {
+        throw new Error(
+          `Focus node "${node.id}" must share the same layer as its region "${node.regionId}".`
+        );
+      }
+
+      ids.add(node.id);
+      layerIds.add(layerId);
+      regionIds.add(node.regionId);
+    }
+
+    for (const node of nodes) {
+      const region = this.regions.get(node.regionId);
+      if (!region) continue;
+
+      const layerId = node.layerId ?? region.layerId;
+      const focusNode: FocusNode = {
+        id: node.id,
+        regionId: node.regionId,
+        layerId,
+        navigationState: node.navigationState ?? "active",
+        navigationOrder: node.navigationOrder,
+        navigationOverrides: node.navigationOverrides,
+        getElement: node.getElement,
+      };
+
+      this.nodes.set(node.id, focusNode);
+      this.ensureRegionChildren(node.regionId);
+
+      const children = this.regionChildren.get(node.regionId);
+      const childOrder = this.regionChildOrder.get(node.regionId);
+      const target = { type: "node" as const, id: node.id };
+      const targetKey = this.getTargetKey(target);
+
+      if (children && childOrder && !childOrder.has(targetKey)) {
+        const nextOrder = this.regionChildOrderCounter.get(node.regionId) ?? 0;
+        childOrder.set(targetKey, nextOrder);
+        this.regionChildOrderCounter.set(node.regionId, nextOrder + 1);
+        children.push(target);
+      }
+
+      firstNodes.push(focusNode);
+    }
+
+    for (const regionId of regionIds) {
+      this.sortRegionChildren(regionId);
+    }
+
+    this.markStructureChanged();
+
+    let resolvedPendingInitialFocus = false;
+    for (const layerId of layerIds) {
+      resolvedPendingInitialFocus =
+        this.tryResolvePendingInitialFocus(layerId) ||
+        resolvedPendingInitialFocus;
+    }
+
+    const resolvedPendingRequestedFocus =
+      this.tryResolvePendingRequestedFocus();
+
+    const activeLayerId = this.getActiveLayerId();
+    if (
+      !resolvedPendingInitialFocus &&
+      !resolvedPendingRequestedFocus &&
+      !this.pendingRequestedFocusId &&
+      !this.hasValidCurrentFocus() &&
+      activeLayerId !== null &&
+      !this.hasPendingInitialFocus(activeLayerId)
+    ) {
+      const firstActiveNode = firstNodes.find(
+        (node) =>
+          node.layerId === activeLayerId && this.isNodeActive(node.id)
+      );
+
+      if (firstActiveNode) {
+        const nextFocusId =
+          this.resolveRecoveryFocus(firstActiveNode.regionId) ??
+          firstActiveNode.id;
+
+        this.currentFocusId = nextFocusId;
+        this.updateLastFocusedForNode(nextFocusId);
+      }
+    }
+
+    this.notify();
+
+    return () => {
+      const removedIds = new Set(ids);
+      const removedNodes = new Map<string, FocusNode>();
+
+      for (const id of removedIds) {
+        const node = this.nodes.get(id);
+        if (!node) continue;
+
+        removedNodes.set(id, node);
+        this.nodes.delete(id);
+      }
+
+      for (const regionId of regionIds) {
+        const children = this.regionChildren.get(regionId);
+        const childOrder = this.regionChildOrder.get(regionId);
+
+        if (children) {
+          this.regionChildren.set(
+            regionId,
+            children.filter(
+              (target) => target.type !== "node" || !removedIds.has(target.id)
+            )
+          );
+        }
+
+        if (childOrder) {
+          for (const id of removedIds) {
+            childOrder.delete(`node:${id}`);
+          }
+        }
+
+        this.sortRegionChildren(regionId);
+      }
+
+      for (const [regionId, rememberedId] of this.lastFocusedByRegionId) {
+        if (removedIds.has(rememberedId)) {
+          this.lastFocusedByRegionId.delete(regionId);
+        }
+      }
+
+      if (this.currentFocusId && removedIds.has(this.currentFocusId)) {
+        const removedFocusedNode = removedNodes.get(this.currentFocusId);
+        this.currentFocusId = removedFocusedNode
+          ? this.resolveRecoveryFocus(removedFocusedNode.regionId) ??
+            this.resolveFirstAvailableFocus()
+          : this.resolveFirstAvailableFocus();
+
+        if (this.currentFocusId) {
+          this.updateLastFocusedForNode(this.currentFocusId);
+        }
+      }
+
+      this.markStructureChanged();
+      this.tryResolvePendingRequestedFocus();
+      this.notify();
+    };
+  }
+
+  public getStructureVersion() {
+    return this.structureVersion;
+  }
+
+  public isNodeWithinRegionId(nodeId: string, regionId: string) {
+    return this.isNodeWithinRegion(nodeId, regionId);
+  }
   public updateNavigationNode(
     nodeId: string,
     updates: Partial<
@@ -563,6 +752,7 @@ export class NavigationService {
       return;
     }
 
+    this.markStructureChanged();
     this.nodes.set(nodeId, {
       ...registeredNode,
       navigationState: nextNavigationState,
@@ -810,15 +1000,27 @@ export class NavigationService {
   public getDebugSnapshot(): NavigationDebugSnapshot {
     const layers = this.getLayers();
 
+    if (
+      !this.debugStructureCache ||
+      this.debugStructureCache.version !== this.structureVersion
+    ) {
+      this.debugStructureCache = {
+        version: this.structureVersion,
+        nodeIds: Array.from(this.nodes.keys()),
+        regionIds: Array.from(this.regions.keys()),
+        layerIds: layers.map((layer) => layer.id),
+      };
+    }
+
     return {
       currentFocusId: this.currentFocusId,
       activeLayerId: this.getActiveLayerId(),
       nodeCount: this.nodes.size,
-      nodeIds: Array.from(this.nodes.keys()),
+      nodeIds: this.debugStructureCache.nodeIds,
       regionCount: this.regions.size,
-      regionIds: Array.from(this.regions.keys()),
+      regionIds: this.debugStructureCache.regionIds,
       layerCount: layers.length,
-      layerIds: layers.map((layer) => layer.id),
+      layerIds: this.debugStructureCache.layerIds,
       listenerCount: this.listeners.size,
       lastFocusedByRegionId: Object.fromEntries(this.lastFocusedByRegionId),
       openerFocusByLayerId: Object.fromEntries(
@@ -1954,6 +2156,11 @@ export class NavigationService {
     }
 
     return `region target "${target.regionId}" could not be focused`;
+  }
+
+  private markStructureChanged() {
+    this.structureVersion += 1;
+    this.debugStructureCache = null;
   }
 
   private notify() {

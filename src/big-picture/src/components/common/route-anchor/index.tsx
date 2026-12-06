@@ -60,7 +60,7 @@ export const RouteAnchor = ({
               {isGameIcon ? (
                 <img
                   src={icon}
-                  alt={label}
+                  alt={label} loading="lazy" decoding="async"
                   width={32}
                   height={32}
                   draggable={false}

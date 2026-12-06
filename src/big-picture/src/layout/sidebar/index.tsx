@@ -15,6 +15,7 @@ import { AuthPage, getDisplayedPlayTimeInMilliseconds } from "@shared";
 import {
   type FocusEvent,
   forwardRef,
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -51,8 +52,8 @@ import {
   useBigPictureDownloadsStore,
 } from "../../stores/downloads.store";
 import type { DownloadProgress, LibraryGame } from "@types";
-import type { FocusNode, FocusOverrides, FocusRegion } from "../../services";
-import { useNavigationSnapshot, useVirtualKeyboardStore } from "../../stores";
+import { NavigationService, type FocusOverrides } from "../../services";
+import { useNavigationStore, useVirtualKeyboardStore } from "../../stores";
 import {
   BIG_PICTURE_SIDEBAR_POWER_ID,
   BIG_PICTURE_SIDEBAR_ITEM_IDS,
@@ -142,33 +143,6 @@ function getInitialSidebarLibraryFilter(): SidebarLibraryFilter {
   } catch {
     return "all";
   }
-}
-
-function isFocusedNodeWithinRegion(
-  currentFocusId: string | null,
-  nodes: FocusNode[],
-  regions: FocusRegion[],
-  regionId: string
-) {
-  const focusedNode = currentFocusId
-    ? nodes.find((node) => node.id === currentFocusId)
-    : null;
-
-  if (!focusedNode) return false;
-
-  let currentRegionId: string | null = focusedNode.regionId;
-
-  while (currentRegionId) {
-    if (currentRegionId === regionId) {
-      return true;
-    }
-
-    currentRegionId =
-      regions.find((region) => region.id === currentRegionId)?.parentRegionId ??
-      null;
-  }
-
-  return false;
 }
 
 function compareGamesByTitle(a: LibraryGame, b: LibraryGame) {
@@ -484,7 +458,7 @@ interface SidebarLibraryProps {
   ) => void;
 }
 
-function SidebarLibrary({
+const SidebarLibrary = memo(function SidebarLibrary({
   library,
   runningGamesById,
   onOpenContextMenu,
@@ -747,7 +721,7 @@ function SidebarLibrary({
       </div>
     </div>
   );
-}
+});
 
 interface SidebarProfileProps {
   library: LibraryGame[];
@@ -930,7 +904,6 @@ function Sidebar() {
   const runningGamesById = useBigPictureRunningGames();
   const { setFocusRegion } = useNavigationActions();
   const { showSuccessToast } = useBigPictureToast();
-  const { currentFocusId, nodes, regions } = useNavigationSnapshot();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [restoringNotificationsFocus, setRestoringNotificationsFocus] =
     useState(false);
@@ -968,15 +941,14 @@ function Sidebar() {
     restoreFocusOnConfirm: false,
   });
 
-  const sidebarHasNavigationFocus = useMemo(
-    () =>
-      isFocusedNodeWithinRegion(
-        currentFocusId,
-        nodes,
-        regions,
-        BIG_PICTURE_SIDEBAR_REGION_ID
-      ),
-    [currentFocusId, nodes, regions]
+  const navigation = NavigationService.getInstance();
+  const sidebarHasNavigationFocus = useNavigationStore((state) =>
+    state.currentFocusId
+      ? navigation.isNodeWithinRegionId(
+          state.currentFocusId,
+          BIG_PICTURE_SIDEBAR_REGION_ID
+        )
+      : false
   );
   const virtualKeyboardTarget = useVirtualKeyboardStore(
     (state) => state.target

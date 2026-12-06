@@ -1,4 +1,4 @@
-import {
+﻿import {
   getLibraryGameSources,
   isLibrarySource,
   LIBRARY_SOURCES,
@@ -76,10 +76,6 @@ export function getPresentLibraryPlatforms(
   for (const game of games) {
     for (const member of game.members ?? [game]) {
       if (member.shop !== "launchbox") continue;
-      const hasImportedDisc = member.discs?.some(
-        (disc) => typeof disc.path === "string" && disc.path.trim().length > 0
-      );
-      if (!hasImportedDisc) continue;
       const platform = member.platform?.trim();
       if (platform) platforms.add(platform);
     }

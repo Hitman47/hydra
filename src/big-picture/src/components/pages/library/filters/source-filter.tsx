@@ -34,6 +34,7 @@ import {
 const MENU_MIN_WIDTH = 220;
 const MENU_MAX_HEIGHT = 320;
 const VIEWPORT_MARGIN = 16;
+const STATIC_PANEL_AUTO_UPDATE_OPTIONS = { animationFrame: false };
 
 export interface LibraryMultiSelectFilterProps<TOption extends string = string> {
   options: readonly TOption[];
@@ -129,6 +130,7 @@ export function LibraryMultiSelectFilter<TOption extends string>({
     reference: referenceRef.current,
     placement: "bottom",
     middleware: floatingMiddleware,
+    autoUpdateOptions: STATIC_PANEL_AUTO_UPDATE_OPTIONS,
   });
 
   useEffect(() => {

@@ -1,3 +1,4 @@
+
 import { create } from "zustand";
 import {
   type FocusLayer,
@@ -22,15 +23,42 @@ interface NavigationStoreState extends NavigationStoreSnapshot {
 
 const navigation = NavigationService.getInstance();
 
+interface CachedNavigationStructure {
+  version: number;
+  nodes: FocusNode[];
+  regions: FocusRegion[];
+  layers: FocusLayer[];
+}
+
+const structureSnapshots = new WeakMap<
+  NavigationService,
+  CachedNavigationStructure
+>();
+
 const getSnapshotFromService = (
   source: NavigationService = navigation
-): NavigationStoreSnapshot => ({
-  currentFocusId: source.getCurrentFocusId(),
-  nodes: source.getNodes(),
-  regions: source.getRegions(),
-  layers: source.getLayers(),
-  debugSnapshot: source.getDebugSnapshot(),
-});
+): NavigationStoreSnapshot => {
+  const version = source.getStructureVersion();
+  let structure = structureSnapshots.get(source);
+
+  if (!structure || structure.version !== version) {
+    structure = {
+      version,
+      nodes: source.getNodes(),
+      regions: source.getRegions(),
+      layers: source.getLayers(),
+    };
+    structureSnapshots.set(source, structure);
+  }
+
+  return {
+    currentFocusId: source.getCurrentFocusId(),
+    nodes: structure.nodes,
+    regions: structure.regions,
+    layers: structure.layers,
+    debugSnapshot: source.getDebugSnapshot(),
+  };
+};
 
 export const useNavigationStore = create<NavigationStoreState>((set) => ({
   ...getSnapshotFromService(),

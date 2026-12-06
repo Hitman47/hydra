@@ -1,9 +1,7 @@
 ﻿import type { LibraryGame } from "@types";
 import { getGameCatalogueIdentity, getLibraryOperationalGame, type LibrarySource } from "@shared";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   useCallback,
-  useDeferredValue,
   useEffect,
   useRef,
   useState,
@@ -147,7 +145,6 @@ function getInitialLibraryStoredValue<TValue extends string>(
 }
 
 export default function LibraryPage() {
-  const hasMountedContentRef = useRef(false);
   const downloadModalRestoreFocusIdRef = useRef<string | null>(null);
   const settingsModalRestoreFocusIdRef = useRef<string | null>(null);
   const navigate = useNavigate();
@@ -210,19 +207,12 @@ export default function LibraryPage() {
     selectedPlatforms
   );
 
-  /** Must change when sorting, secondary filter or search updates so grid/list fades. */
   const activeSelectedSources = getAvailableSelectedLibrarySources(selectedSources, availableSources);
   const activeSelectedPlatforms = getAvailableSelectedLibraryPlatforms(selectedPlatforms, availablePlatforms);
 
-  const deferredSearchTransition = useDeferredValue(search);
 
   const firstContentItemId =
     viewMode === "list" ? firstListItemId : firstGridItemId;
-  const contentTransitionKey = `${activeFilterTab}:${viewMode}:${sortBy}:${filterBy}:${activeSelectedSources.join(",")}:${activeSelectedPlatforms.join(",")}:${deferredSearchTransition}`;
-  const previousContentTransitionKeyRef = useRef(contentTransitionKey);
-  const shouldAnimateContentChange =
-    hasMountedContentRef.current &&
-    previousContentTransitionKeyRef.current !== contentTransitionKey;
 
   const refreshLibraryData = useCallback(async () => {
     await Promise.all([updateLibrary(), loadCollections()]);
@@ -476,11 +466,6 @@ export default function LibraryPage() {
     }
   }, [selectedPlatforms]);
 
-  useEffect(() => {
-    hasMountedContentRef.current = true;
-    previousContentTransitionKeyRef.current = contentTransitionKey;
-  }, [contentTransitionKey]);
-
   if (library.length === 0 && lastPlayedGames.length === 0) {
     return (
       <section className="library-page">
@@ -543,28 +528,7 @@ export default function LibraryPage() {
               }
             />
           ) : (
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={contentTransitionKey}
-                layout={shouldAnimateContentChange}
-                className="library-page__content-transition"
-                initial={
-                  shouldAnimateContentChange ? { opacity: 0, y: 10 } : false
-                }
-                animate={{ opacity: 1, y: 0 }}
-                exit={
-                  shouldAnimateContentChange ? { opacity: 0, y: -6 } : undefined
-                }
-                transition={
-                  shouldAnimateContentChange
-                    ? {
-                        opacity: { duration: 0.18, ease: "easeOut" },
-                        y: { duration: 0.18, ease: "easeOut" },
-                        layout: { duration: 0.22, ease: "easeOut" },
-                      }
-                    : undefined
-                }
-              >
+            <div className="library-page__content-transition">
                 {viewMode === "list" ? (
                   <LibraryFocusList
                     games={filteredLibrary}
@@ -586,8 +550,7 @@ export default function LibraryPage() {
                     onOpenContextMenu={handleOpenGameContextMenu}
                   />
                 )}
-              </motion.div>
-            </AnimatePresence>
+            </div>
           )}
         </VerticalFocusGroup>
       </section>

@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   filterLibraryByPlatforms,
@@ -20,7 +20,7 @@ const ps2 = {
 const steam = { shop: "steam", platform: null };
 
 describe("Big Picture Classics platform filters", () => {
-  it("lists distinct platforms only for LaunchBox games with imported discs, including grouped members", () => {
+  it("lists distinct platforms from LaunchBox games with platform metadata, including grouped members", () => {
     const games = [
       ps1,
       ps2,
@@ -33,6 +33,9 @@ describe("Big Picture Classics platform filters", () => {
     ];
 
     assert.deepEqual(getPresentLibraryPlatforms(games), [
+      "Dreamcast",
+      "Game Boy Advance",
+      "Nintendo Switch",
       "Sony Playstation",
       "Sony Playstation 2",
     ]);
