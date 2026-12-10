@@ -148,6 +148,7 @@ publish:
   owner: Hitman47
   repo: hydra
   channel: latest
+  releaseType: draft
 
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/
