@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createLocalCatalogueGameRecord } from "./local-catalogue-game";
+import { createLocalCatalogueGameRecord } from "./local-catalogue-game.js";
 
 describe("createLocalCatalogueGameRecord", () => {
   it("keeps the existing catalogue identity and catalogue artwork", () => {
