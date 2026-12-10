@@ -4,7 +4,6 @@ import { AppUpdaterEvent, UserPreferences } from "@types";
 import { app } from "electron";
 import { publishNotificationUpdateReadyToInstall } from "@main/services/notifications";
 import { db, levelKeys } from "@main/level";
-import { IS_BIG_PICTURE_BUILD } from "@shared/app-variant";
 
 const { autoUpdater } = updater;
 const sendEventsForDebug = false;
@@ -43,7 +42,6 @@ export class UpdateManager {
   }
 
   public static async checkForUpdates() {
-    if (IS_BIG_PICTURE_BUILD) return false;
     autoUpdater
       .removeAllListeners()
       .on("update-available", (info: UpdateInfo) => {
