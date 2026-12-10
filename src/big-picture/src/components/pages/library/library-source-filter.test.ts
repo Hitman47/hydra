@@ -51,14 +51,25 @@ test("filters to the selected LaunchBox platform and excludes PC games", () => {
   );
 });
 
-test("combines selected sources and platforms as a category union", () => {
+test("a selected PC source takes precedence over a stale Classics platform selection", () => {
   assert.deepEqual(
     filterLibraryBySourcesAndPlatforms(
       games,
       ["epic"],
       ["Sony Playstation 2"]
     ),
-    [epicGame, classicsGame]
+    [epicGame]
+  );
+});
+
+test("a Classics platform selection applies when no PC source is selected", () => {
+  assert.deepEqual(
+    filterLibraryBySourcesAndPlatforms(
+      games,
+      [],
+      ["Sony Playstation 2"]
+    ),
+    [classicsGame]
   );
 });
 
@@ -69,10 +80,17 @@ test("returns every game when neither source nor platform is selected", () => {
 test("a source selection returns no result for a LaunchBox-only library", () => {
   assert.deepEqual(filterLibraryBySources([classicsGame], ["epic"]), []);
 });
-test("parses stored sources defensively and keeps registry order", () => {
+test("keeps a single valid stored source selection", () => {
   assert.deepEqual(
-    parseStoredBigPictureLibrarySources('["epic", "steam", "steam", "unknown"]'),
-    ["steam", "epic"]
+    parseStoredBigPictureLibrarySources('["epic", "unknown", "epic"]'),
+    ["epic"]
+  );
+});
+
+test("clears legacy multi-source selections instead of combining stores", () => {
+  assert.deepEqual(
+    parseStoredBigPictureLibrarySources('["epic", "steam", "hydra"]'),
+    []
   );
 });
 

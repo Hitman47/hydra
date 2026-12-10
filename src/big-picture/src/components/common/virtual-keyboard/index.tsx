@@ -1,5 +1,9 @@
 import "./styles.scss";
 
+import type {
+  BigPictureVirtualKeyboardLayout,
+  BigPictureVirtualKeyboardSize,
+} from "@types";
 import { AnimatePresence, motion } from "framer-motion";
 import type { CSSProperties } from "react";
 import {
@@ -33,6 +37,7 @@ import {
   useVirtualKeyboardStore,
 } from "../../../stores";
 import { GamepadButtonType, type ScreenActions } from "../../../types";
+import { getVirtualKeyboardDimensions } from "./sizing";
 
 type EditableTarget = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
 
@@ -64,8 +69,6 @@ type VirtualKeyboardKeyPosition = {
 
 const VIRTUAL_KEYBOARD_LAYER_ID = "big-picture-virtual-keyboard-layer";
 const VIRTUAL_KEYBOARD_REGION_ID = "big-picture-virtual-keyboard";
-const VIRTUAL_KEYBOARD_MAX_WIDTH = 1200;
-const VIRTUAL_KEYBOARD_HORIZONTAL_GUTTER = 64;
 const VIRTUAL_KEYBOARD_FALLBACK_DOCK_HEIGHT = 480;
 const VIRTUAL_KEYBOARD_SETTLE_DELAY_MS = 250;
 const VIRTUAL_KEYBOARD_SUBMIT_ON_ENTER_ANCHOR =
@@ -90,44 +93,67 @@ const TEXTUAL_INPUT_TYPES = new Set([
   "text",
   "url",
 ]);
-const ALPHABETIC_KEY_LAYOUT: VirtualKeyboardLayoutKey[] = [
-  ..."1234567890".split("").map((value, index) => ({
-    type: "character" as const,
-    label: value,
-    value,
-    row: 1,
-    column: index + 1,
-  })),
-  { type: "backspace", label: "⌫", row: 1, column: 11 },
-  ..."qwertyuiop".split("").map((value, index) => ({
-    type: "character" as const,
-    label: value,
-    value,
-    row: 2,
-    column: index + 1,
-  })),
-  { type: "clear", label: "Clear", row: 2, column: 11 },
-  ..."asdfghjkl/".split("").map((value, index) => ({
-    type: "character" as const,
-    label: value,
-    value,
-    row: 3,
-    column: index + 1,
-  })),
-  { type: "enter", label: "Enter", row: 3, column: 11, rowSpan: 2 },
-  { type: "shift", label: "Shift", row: 4, column: 1 },
-  ..."zxcvbnm,.".split("").map((value, index) => ({
-    type: "character" as const,
-    label: value,
-    value,
-    row: 4,
-    column: index + 2,
-  })),
-  { type: "toggle-layer", label: "123#", row: 5, column: 1, columnSpan: 2 },
-  { type: "space", label: "Space", row: 5, column: 3, columnSpan: 7 },
-  { type: "cursor-left", label: "←", row: 5, column: 10 },
-  { type: "cursor-right", label: "→", row: 5, column: 11 },
-];
+function createAlphabeticKeyLayout(
+  topLetters: string,
+  homeLetters: string,
+  bottomLetters: string
+): VirtualKeyboardLayoutKey[] {
+  return [
+    ..."1234567890".split("").map((value, index) => ({
+      type: "character" as const,
+      label: value,
+      value,
+      row: 1,
+      column: index + 1,
+    })),
+    { type: "backspace", label: "⌫", row: 1, column: 11 },
+    ...topLetters.split("").map((value, index) => ({
+      type: "character" as const,
+      label: value,
+      value,
+      row: 2,
+      column: index + 1,
+    })),
+    { type: "clear", label: "Clear", row: 2, column: 11 },
+    ...homeLetters.split("").map((value, index) => ({
+      type: "character" as const,
+      label: value,
+      value,
+      row: 3,
+      column: index + 1,
+    })),
+    { type: "enter", label: "Enter", row: 3, column: 11, rowSpan: 2 },
+    { type: "shift", label: "Shift", row: 4, column: 1 },
+    ...bottomLetters.split("").map((value, index) => ({
+      type: "character" as const,
+      label: value,
+      value,
+      row: 4,
+      column: index + 2,
+    })),
+    { type: "toggle-layer", label: "123#", row: 5, column: 1, columnSpan: 2 },
+    { type: "space", label: "Space", row: 5, column: 3, columnSpan: 7 },
+    { type: "cursor-left", label: "←", row: 5, column: 10 },
+    { type: "cursor-right", label: "→", row: 5, column: 11 },
+  ];
+}
+
+const AZERTY_KEY_LAYOUT = createAlphabeticKeyLayout(
+  "azertyuiop",
+  "qsdfghjklm",
+  "wxcvbn,;:"
+);
+const QWERTY_KEY_LAYOUT = createAlphabeticKeyLayout(
+  "qwertyuiop",
+  "asdfghjkl;",
+  "zxcvbnm,."
+);
+
+function getAlphabeticKeyLayout(
+  layout: BigPictureVirtualKeyboardLayout
+): VirtualKeyboardLayoutKey[] {
+  return layout === "azerty" ? AZERTY_KEY_LAYOUT : QWERTY_KEY_LAYOUT;
+}
 const SYMBOLS_KEY_LAYOUT: VirtualKeyboardLayoutKey[] = [
   ..."1234567890".split("").map((value, index) => ({
     type: "character" as const,
@@ -155,7 +181,7 @@ const SYMBOLS_KEY_LAYOUT: VirtualKeyboardLayoutKey[] = [
     })
   ),
   { type: "enter", label: "Enter", row: 3, column: 11, rowSpan: 2 },
-  ...["[", "]", "{", "}", "<", ">", ",", ".", "|", "~"].map((value, index) => ({
+  ...["é", "è", "à", "ç", "ù", "â", "ê", "î", "ô", "û"].map((value, index) => ({
     type: "character" as const,
     label: value,
     value,
@@ -716,6 +742,22 @@ export function VirtualKeyboardProvider() {
     target?.closest<HTMLElement>(VIRTUAL_KEYBOARD_LEFT_SIDE_ANCHOR) ?? null;
   const [pulsingKeyId, setPulsingKeyId] = useState<string | null>(null);
   const userPreferences = useUserPreferences();
+  const virtualKeyboardLayout: BigPictureVirtualKeyboardLayout =
+    userPreferences?.bigPictureVirtualKeyboardLayout ?? "azerty";
+  const virtualKeyboardSize: BigPictureVirtualKeyboardSize =
+    userPreferences?.bigPictureVirtualKeyboardSize ?? "large";
+  const [viewportSize, setViewportSize] = useState(() => {
+    if (!IS_BROWSER) return { width: 1920, height: 1080 };
+
+    return {
+      width: globalThis.window.innerWidth,
+      height: globalThis.window.innerHeight,
+    };
+  });
+  const keyboardDimensions = useMemo(
+    () => getVirtualKeyboardDimensions(virtualKeyboardSize, viewportSize),
+    [virtualKeyboardSize, viewportSize]
+  );
   const currentFocusId = useNavigationStore((state) => state.currentFocusId);
   const { setFocus } = useNavigationActions();
   const setVirtualKeyboardTarget = useVirtualKeyboardStore(
@@ -741,6 +783,24 @@ export function VirtualKeyboardProvider() {
   const isOpen = Boolean(target);
   const isVirtualKeyboardEnabled =
     userPreferences?.bigPictureVirtualKeyboardEnabled ?? true;
+
+  useEffect(() => {
+    if (!IS_BROWSER) return;
+
+    const updateViewportSize = () => {
+      setViewportSize({
+        width: globalThis.window.innerWidth,
+        height: globalThis.window.innerHeight,
+      });
+    };
+
+    globalThis.window.addEventListener("resize", updateViewportSize);
+
+    return () => {
+      globalThis.window.removeEventListener("resize", updateViewportSize);
+    };
+  }, []);
+
   const shouldRestoreNavigationFocusOnUnmount = useCallback(
     () => shouldRestoreNavigationFocusOnUnmountRef.current,
     []
@@ -878,7 +938,9 @@ export function VirtualKeyboardProvider() {
 
   const toggleLayer = useCallback(() => {
     const activeLayout =
-      layer === "alphabetic" ? ALPHABETIC_KEY_LAYOUT : SYMBOLS_KEY_LAYOUT;
+      layer === "alphabetic"
+        ? getAlphabeticKeyLayout(virtualKeyboardLayout)
+        : SYMBOLS_KEY_LAYOUT;
     const activeKey = findLayoutKeyById(activeLayout, currentFocusId);
 
     pendingLayerFocusPositionRef.current = activeKey
@@ -900,7 +962,7 @@ export function VirtualKeyboardProvider() {
 
       return nextLayer;
     });
-  }, [currentFocusId, layer]);
+  }, [currentFocusId, layer, virtualKeyboardLayout]);
 
   const hotkeyToggleLayer = useCallback(() => {
     pulseKey(VIRTUAL_KEYBOARD_TOGGLE_LAYER_KEY_ID);
@@ -1359,13 +1421,17 @@ export function VirtualKeyboardProvider() {
     const updateSideInset = () => {
       const anchorRect = sideAnchor.getBoundingClientRect();
       const viewportWidth = globalThis.window.innerWidth;
-      const centeredWidth = Math.min(
-        VIRTUAL_KEYBOARD_MAX_WIDTH,
-        viewportWidth - VIRTUAL_KEYBOARD_HORIZONTAL_GUTTER
-      );
+      const measuredDockHeight =
+        dockRef.current?.getBoundingClientRect().height ?? 0;
+      const dockHeight =
+        measuredDockHeight > 0
+          ? measuredDockHeight
+          : keyboardDimensions.estimatedDockHeight;
+      lastDockHeightRef.current = dockHeight;
+
+      const centeredWidth = keyboardDimensions.maxWidth;
       const centeredLeft = (viewportWidth - centeredWidth) / 2;
-      const centeredTop =
-        globalThis.window.innerHeight - lastDockHeightRef.current;
+      const centeredTop = globalThis.window.innerHeight - dockHeight;
       const isCoveredWhenCentered =
         anchorRect.bottom > centeredTop &&
         anchorRect.right > centeredLeft &&
@@ -1388,7 +1454,7 @@ export function VirtualKeyboardProvider() {
       globalThis.window.removeEventListener("resize", updateSideInset);
       resizeObserver?.disconnect();
     };
-  }, [sideAnchor]);
+  }, [keyboardDimensions, sideAnchor]);
 
   useEffect(() => {
     if (!target) return;
@@ -1421,7 +1487,9 @@ export function VirtualKeyboardProvider() {
   }, [currentFocusId, target]);
 
   const keyLayout =
-    layer === "alphabetic" ? ALPHABETIC_KEY_LAYOUT : SYMBOLS_KEY_LAYOUT;
+    layer === "alphabetic"
+      ? getAlphabeticKeyLayout(virtualKeyboardLayout)
+      : SYMBOLS_KEY_LAYOUT;
   const navigationOverridesByKeyId = useMemo(
     () => getVirtualKeyboardNavigationOverrides(keyLayout),
     [keyLayout]
@@ -1461,12 +1529,29 @@ export function VirtualKeyboardProvider() {
             className="virtual-keyboard-dock"
             data-layout-mode={layoutMode}
             data-placement={sideInset === null ? undefined : "left"}
+            data-size={virtualKeyboardSize}
+            data-key-layout={virtualKeyboardLayout}
             style={
-              sideInset === null
-                ? undefined
-                : ({
-                    "--virtual-keyboard-side-inset": `${sideInset}px`,
-                  } as CSSProperties)
+              {
+                "--virtual-keyboard-max-width": `${keyboardDimensions.maxWidth}px`,
+                "--virtual-keyboard-key-height": `${keyboardDimensions.keyHeight}px`,
+                "--virtual-keyboard-key-font-size": `${keyboardDimensions.keyFontSize}px`,
+                "--virtual-keyboard-key-gap": `${keyboardDimensions.keyGap}px`,
+                "--virtual-keyboard-card-gap": `${keyboardDimensions.cardGap}px`,
+                "--virtual-keyboard-card-padding": `${keyboardDimensions.cardPadding}px`,
+                "--virtual-keyboard-dock-padding-x": `${keyboardDimensions.dockPaddingX}px`,
+                "--virtual-keyboard-dock-padding-y": `${keyboardDimensions.dockPaddingY}px`,
+                "--virtual-keyboard-key-padding-x": `${keyboardDimensions.keyPaddingX}px`,
+                "--virtual-keyboard-key-radius": `${keyboardDimensions.keyRadius}px`,
+                "--virtual-keyboard-shortcut-height": `${keyboardDimensions.shortcutHeight}px`,
+                "--virtual-keyboard-shortcut-font-size": `${keyboardDimensions.shortcutFontSize}px`,
+                "--virtual-keyboard-shortcut-padding-x": `${keyboardDimensions.shortcutPaddingX}px`,
+                ...(sideInset === null
+                  ? {}
+                  : {
+                      "--virtual-keyboard-side-inset": `${sideInset}px`,
+                    }),
+              } as CSSProperties
             }
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}

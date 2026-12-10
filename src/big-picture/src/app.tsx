@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
+import type { AppUpdaterEvent } from "@types";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -52,6 +53,9 @@ export default function App() {
   const { nodes, regions, setFocusRegion } = useNavigation();
   const userPreferences = useUserPreferences();
   const inputMode = useInputModeStore((state) => state.mode);
+  const [autoInstallAvailable, setAutoInstallAvailable] = useState<boolean | null>(null);
+  const [availableUpdateVersion, setAvailableUpdateVersion] = useState<string | null>(null);
+  const [isUpdateDownloaded, setIsUpdateDownloaded] = useState(false);
   const [pendingRouteFocusPathname, setPendingRouteFocusPathname] = useState<
     string | null
   >(pathname);
@@ -63,6 +67,60 @@ export default function App() {
   const contentNavigationOverrides: FocusOverrides = {
     left: getItemFocusTarget(leftSidebarTargetId),
   };
+
+  // Big Picture has its own renderer, so it must run the updater check itself.
+  useEffect(() => {
+    if (!IS_DESKTOP) return;
+
+    const unsubscribe = globalThis.window.electron.onAutoUpdaterEvent(
+      (event: AppUpdaterEvent) => {
+        if (event.type === "update-available") {
+          setAvailableUpdateVersion(event.info.version);
+          return;
+        }
+
+        setIsUpdateDownloaded(true);
+      }
+    );
+
+    void globalThis.window.electron
+      .checkForUpdates()
+      .then(setAutoInstallAvailable)
+      .catch((error: unknown) => {
+        console.warn("Big Picture update check failed", error);
+      });
+
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (autoInstallAvailable !== false || !availableUpdateVersion) return;
+
+    showWarningToast("Hydra Big Picture update available", {
+      message: `Version ${availableUpdateVersion} is available to download.`,
+      action: {
+        label: "View release",
+        onClick: () =>
+          globalThis.window.electron.openExternal(
+            "https://github.com/Hitman47/hydra/releases/latest"
+          ),
+      },
+      duration: 15_000,
+    });
+  }, [autoInstallAvailable, availableUpdateVersion, showWarningToast]);
+
+  useEffect(() => {
+    if (!isUpdateDownloaded) return;
+
+    showSuccessToast("Hydra Big Picture update ready", {
+      message: `Version ${availableUpdateVersion ?? "a new version"} has been downloaded. Restart to install it.`,
+      action: {
+        label: "Restart now",
+        onClick: () => globalThis.window.electron.restartAndInstallUpdate(),
+      },
+      duration: 30_000,
+    });
+  }, [availableUpdateVersion, isUpdateDownloaded, showSuccessToast]);
 
   useEffect(() => {
     if (!IS_DESKTOP) {

@@ -3,7 +3,8 @@ import { registerEvent } from "../register-event";
 import { parseExecutablePath } from "../helpers/parse-executable-path";
 import { getDirectorySize } from "../helpers/get-directory-size";
 import { findGameRootFromExe } from "../helpers/find-game-root";
-import { gamesSublevel, levelKeys } from "@main/level";
+import { gamesShopAssetsSublevel, gamesSublevel, levelKeys } from "@main/level";
+import { libraryWriteQueue } from "@main/services/library-sync/library-write-queue";
 import {
   updateGameExecutablePath,
   updateGameTrackingExecutablePaths,
@@ -12,6 +13,7 @@ import { logger } from "@main/services";
 import { runAutomaticCloudSaveSync } from "@main/services/cloud-save";
 import { AchievementWatcherManager } from "@main/services/achievements/achievement-watcher-manager";
 import type { GameShop } from "@types";
+import { createLocalCatalogueGameRecord } from "@main/helpers/local-catalogue-game";
 
 const updateExecutablePath = async (
   _event: Electron.IpcMainInvokeEvent,
@@ -24,19 +26,50 @@ const updateExecutablePath = async (
     : null;
 
   const gameKey = levelKeys.game(shop, objectId);
+  const existingGame = await gamesSublevel.get(gameKey);
 
-  const game = await gamesSublevel.get(gameKey);
-  if (!game) return;
+  // Catalogue detail pages can expose a game before it has a local library
+  // record. In that case, create a standard record under the catalogue identity
+  // so its executable path can be persisted without creating a custom game.
+  if (
+    !existingGame &&
+    (parsedPath === null || (shop !== "steam" && shop !== "epic"))
+  ) {
+    return;
+  }
+
+  const cachedAssets = existingGame
+    ? null
+    : await gamesShopAssetsSublevel.get(gameKey);
+
+  const updateResult = await libraryWriteQueue.run(async () => {
+    const currentGame = await gamesSublevel.get(gameKey);
+    if (currentGame?.isDeleted) return null;
+
+    const baseGame =
+      currentGame ??
+      (shop === "steam" || shop === "epic"
+        ? createLocalCatalogueGameRecord(shop, objectId, cachedAssets ?? null)
+        : null);
+    if (!baseGame) return null;
+
+    const updatedGame = {
+      ...updateGameExecutablePath(baseGame, parsedPath),
+      installedSizeInBytes:
+        parsedPath !== null ? (baseGame.installedSizeInBytes ?? null) : null,
+      automaticCloudSync:
+        executablePath === null ? false : Boolean(baseGame.automaticCloudSync),
+    };
+
+    await gamesSublevel.put(gameKey, updatedGame);
+    return { previousGame: currentGame };
+  });
+
+  if (!updateResult) return;
   const environmentChanged =
-    parsedPath !== null && game.executablePath !== parsedPath;
-
-  // Update immediately without size so UI responds fast
-  await updateGameRecord(gameKey, (current) => ({
-    ...updateGameExecutablePath(current, parsedPath),
-    installedSizeInBytes: parsedPath ? game.installedSizeInBytes : null,
-    automaticCloudSync:
-      executablePath === null ? false : game.automaticCloudSync,
-  }));
+    updateResult.previousGame !== undefined &&
+    parsedPath !== null &&
+    updateResult.previousGame.executablePath !== parsedPath;
 
   if (environmentChanged) {
     void runAutomaticCloudSaveSync(objectId, shop, "environment-changed");

@@ -8,7 +8,8 @@
 
 /**
  * Reads a stored Big Picture source selection. Unknown values and duplicates
- * are ignored, and the result always follows the shared source registry order.
+ * are ignored. Legacy multi-source selections are cleared because the UI now
+ * treats a storefront as a single active filter.
  */
 export function parseStoredBigPictureLibrarySources(
   value: string | null
@@ -20,7 +21,10 @@ export function parseStoredBigPictureLibrarySources(
     if (!Array.isArray(parsed)) return [];
 
     const selected = new Set(parsed.filter(isLibrarySource));
-    return LIBRARY_SOURCES.filter((source) => selected.has(source));
+    const ordered = LIBRARY_SOURCES.filter((source) => selected.has(source));
+
+    // Do not let a legacy multi-select preference silently include other stores.
+    return ordered.length === 1 ? ordered : [];
   } catch {
     return [];
   }
@@ -137,9 +141,10 @@ export function filterLibraryBySources<TGame extends LibrarySourceGame>(
 }
 
 /**
- * Applies source and platform selections to the same library view.
- * A single active filter restricts the result to its own game category.
- * When both are active, matching PC games OR matching LaunchBox games remain.
+ * Applies the two mutually exclusive filter families to the same library view.
+ * A selected PC source takes precedence over any stale Classics platform
+ * selection, so a saved platform preference cannot leak classics into Epic or
+ * Steam results. The UI clears the other family when a new filter is chosen.
  */
 export function filterLibraryBySourcesAndPlatforms<
   TGame extends LibrarySourceGame,
@@ -148,29 +153,9 @@ export function filterLibraryBySourcesAndPlatforms<
   selectedSources: readonly LibrarySource[],
   selectedPlatforms: readonly string[]
 ): TGame[] {
-  if (selectedSources.length === 0) {
-    return filterLibraryByPlatforms(games, selectedPlatforms);
-  }
-
-  if (selectedPlatforms.length === 0) {
+  if (selectedSources.length > 0) {
     return filterLibraryBySources(games, selectedSources);
   }
 
-  const selectedSourcesSet = new Set(selectedSources);
-  const selectedPlatformsSet = new Set(selectedPlatforms);
-
-  return games.filter((game) =>
-    (game.members ?? [game]).some((member) => {
-      if (member.shop === "launchbox") {
-        return (
-          typeof member.platform === "string" &&
-          selectedPlatformsSet.has(member.platform.trim())
-        );
-      }
-
-      return getLibraryGameSources(member).some((source) =>
-        selectedSourcesSet.has(source)
-      );
-    })
-  );
+  return filterLibraryByPlatforms(games, selectedPlatforms);
 }

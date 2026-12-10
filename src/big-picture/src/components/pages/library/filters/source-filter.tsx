@@ -43,6 +43,8 @@ export interface LibraryMultiSelectFilterProps<TOption extends string = string> 
   filterLabel: string;
   allLabel: string;
   isPlatformFilter: boolean;
+  /** Restricts source filters to one storefront; platform filters remain multi-select. */
+  singleSelect?: boolean;
   navigationOverrides?: FocusOverrides;
 }
 
@@ -59,6 +61,7 @@ export function LibraryMultiSelectFilter<TOption extends string>({
   filterLabel,
   allLabel,
   isPlatformFilter,
+  singleSelect = false,
   navigationOverrides,
 }: Readonly<LibraryMultiSelectFilterProps<TOption>>) {
   const { setFocus } = useNavigation();
@@ -172,6 +175,11 @@ export function LibraryMultiSelectFilter<TOption extends string>({
 
   const handleOptionChange = useCallback(
     (option: TOption, checked: boolean) => {
+      if (singleSelect) {
+        onSelectedOptionsChange(checked ? [option] : []);
+        return;
+      }
+
       const next = new Set(selectedOptions);
       if (checked) next.add(option);
       else next.delete(option);
@@ -179,7 +187,7 @@ export function LibraryMultiSelectFilter<TOption extends string>({
       // Preserve the deterministic order supplied by the caller.
       onSelectedOptionsChange(options.filter((available) => next.has(available)));
     },
-    [onSelectedOptionsChange, options, selectedOptions]
+    [onSelectedOptionsChange, options, selectedOptions, singleSelect]
   );
 
   if (options.length === 0) return null;

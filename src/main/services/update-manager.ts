@@ -4,6 +4,7 @@ import { AppUpdaterEvent, UserPreferences } from "@types";
 import { app } from "electron";
 import { publishNotificationUpdateReadyToInstall } from "@main/services/notifications";
 import { db, levelKeys } from "@main/level";
+import { IS_BIG_PICTURE_BUILD } from "@shared/app-variant";
 
 const { autoUpdater } = updater;
 const sendEventsForDebug = false;
@@ -18,7 +19,10 @@ export class UpdateManager {
   }
 
   private static sendEvent(event: AppUpdaterEvent) {
-    WindowManager.mainWindow?.webContents.send("autoUpdaterEvent", event);
+    const targetWindow = IS_BIG_PICTURE_BUILD
+      ? (WindowManager.bigPictureWindow ?? WindowManager.mainWindow)
+      : WindowManager.mainWindow;
+    targetWindow?.webContents.send("autoUpdaterEvent", event);
   }
 
   private static async isAutoInstallEnabled() {

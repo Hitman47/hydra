@@ -1,0 +1,222 @@
+name: Hydra Big Picture
+
+on:
+  push:
+    branches:
+      - fix/catalogue-local-executable-and-library-filter
+    tags:
+      - "v4.*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: big-picture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows build, tests and packaging
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      HYDRA_APP_VARIANT: bigpicture
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+          cache: yarn
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check prebuilt torrent bridge
+        run: node scripts/torrent-bridge-prebuilt.cjs check
+
+      - name: Install dependencies and build native addon
+        run: corepack yarn install --frozen-lockfile
+
+      - name: Verify release tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        shell: pwsh
+        run: |
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $expectedTag = "v$packageVersion"
+          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
+            throw "Release tag $env:GITHUB_REF_NAME does not match package version $expectedTag."
+          }
+
+      - name: Run focused regression tests
+        run: node --import ./scripts/register-ts-node.mjs --test src/big-picture/src/components/pages/library/library-source-filter.test.ts src/shared/library-source.test.ts src/main/helpers/local-catalogue-game.test.ts src/main/services/steam-integration/steam-store-session.test.ts src/main/services/steam-integration/steam-web-api.test.ts src/main/services/steam-integration/steam-sync-snapshot.test.ts src/main/services/steam-integration/steam-startup-sync.test.ts src/main/services/download/epic-download-manager.test.ts src/big-picture/src/components/common/virtual-keyboard/sizing.test.ts
+
+      - name: Typecheck and build application
+        run: corepack yarn build
+
+      # electron-builder creates one GitHub draft per concurrently-published Windows target.
+      # Remove only unpublished drafts for this tag before rebuilding the release.
+      - name: Remove stale draft releases for this tag
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:GITHUB_REF_NAME
+          $uri = "https://api.github.com/repos/$repo/releases?per_page=100"
+          $releases = @(Invoke-RestMethod -Uri $uri -Headers $headers -Method Get)
+          $taggedReleases = @($releases | Where-Object { $_.tag_name -eq $tag })
+          $published = @($taggedReleases | Where-Object { -not $_.draft })
+          if ($published.Count -gt 0) {
+            throw "Release $tag is already published. Refusing to replace a published release."
+          }
+          foreach ($release in @($taggedReleases | Where-Object { $_.draft })) {
+            Write-Host "Deleting stale draft release $($release.id) for $tag"
+            Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/$($release.id)" -Headers $headers -Method Delete | Out-Null
+          }
+
+      # Publish the auto-updating NSIS target alone. This makes electron-builder create
+      # exactly one draft and generate latest.yml from the same installer binary.
+      - name: Publish NSIS update package to the draft release
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        run: corepack yarn electron-builder --win nsis --config electron-builder.bigpicture.yml --publish onTag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Stage NSIS update assets
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $stage = Join-Path $env:RUNNER_TEMP "Hydra-BigPicture-release-assets"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          $requiredFiles = @(
+            "Hydra-BigPicture-$version-setup.exe",
+            "Hydra-BigPicture-$version-setup.exe.blockmap",
+            "latest.yml"
+          )
+          foreach ($file in $requiredFiles) {
+            $source = Join-Path "dist" $file
+            if (-not (Test-Path $source)) {
+              throw "Expected NSIS update asset was not generated: $source"
+            }
+            Copy-Item -LiteralPath $source -Destination (Join-Path $stage $file) -Force
+          }
+
+      # The portable executable has no electron-updater feed. Build it without publishing
+      # and attach it to the single draft created by the NSIS publishing step.
+      - name: Package portable build without publishing
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        run: corepack yarn electron-builder --win portable --config electron-builder.bigpicture.yml --publish never
+
+      - name: Upload portable build to the existing draft release
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $fileName = "Hydra-BigPicture-$version-portable.exe"
+          $portablePath = Join-Path "dist" $fileName
+          if (-not (Test-Path $portablePath)) {
+            throw "Expected portable executable was not generated: $portablePath"
+          }
+
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:GITHUB_REF_NAME
+          $releasesUri = "https://api.github.com/repos/$repo/releases?per_page=100"
+          $releases = @(Invoke-RestMethod -Uri $releasesUri -Headers $headers -Method Get)
+          $drafts = @($releases | Where-Object { $_.tag_name -eq $tag -and $_.draft })
+          if ($drafts.Count -ne 1) {
+            throw "Expected exactly one draft release for $tag after the NSIS build; found $($drafts.Count)."
+          }
+
+          $uploadUri = "https://uploads.github.com/repos/$repo/releases/$($drafts[0].id)/assets?name=$([uri]::EscapeDataString($fileName))"
+          Invoke-RestMethod -Uri $uploadUri -Headers $headers -Method Post -InFile $portablePath -ContentType "application/octet-stream" -TimeoutSec 600 | Out-Null
+
+          $stage = Join-Path $env:RUNNER_TEMP "Hydra-BigPicture-release-assets"
+          Copy-Item -LiteralPath $portablePath -Destination (Join-Path $stage $fileName) -Force
+
+      - name: Verify the single draft release and all assets
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = $env:GITHUB_REF_NAME
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $repo = $env:GITHUB_REPOSITORY
+          $uri = "https://api.github.com/repos/$repo/releases?per_page=100"
+          $releases = @(Invoke-RestMethod -Uri $uri -Headers $headers -Method Get)
+          $matching = @($releases | Where-Object { $_.tag_name -eq $tag })
+          if ($matching.Count -ne 1) {
+            throw "Expected exactly one release for $tag; found $($matching.Count)."
+          }
+          $release = $matching[0]
+          if (-not $release.draft) {
+            throw "Release $tag must remain a draft for manual review."
+          }
+
+          $expectedAssets = @(
+            "Hydra-BigPicture-$version-setup.exe",
+            "Hydra-BigPicture-$version-setup.exe.blockmap",
+            "Hydra-BigPicture-$version-portable.exe",
+            "latest.yml"
+          )
+          $actualAssets = @($release.assets | ForEach-Object { $_.name })
+          $missingAssets = @($expectedAssets | Where-Object { $_ -notin $actualAssets })
+          $unexpectedAssets = @($actualAssets | Where-Object { $_ -notin $expectedAssets })
+          if ($missingAssets.Count -gt 0 -or $unexpectedAssets.Count -gt 0) {
+            throw "Release asset mismatch. Missing: $($missingAssets -join ', '). Unexpected: $($unexpectedAssets -join ', ')."
+          }
+          Write-Host "Verified single draft release $tag ($($release.html_url))"
+          $release.assets | Select-Object name, size, state | Format-Table -AutoSize
+
+      - name: Package Big Picture for CI
+        if: "!startsWith(github.ref, 'refs/tags/v4.')"
+        run: corepack yarn electron-builder --win --config electron-builder.bigpicture.yml --publish never
+
+      - name: Upload CI build artifacts
+        if: "!startsWith(github.ref, 'refs/tags/v4.')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hydra-BigPicture-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            dist/Hydra-BigPicture-*-setup.exe
+            dist/Hydra-BigPicture-*-portable.exe
+            dist/*.blockmap
+
+      - name: Keep release build artifacts for review
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hydra-BigPicture-release-${{ github.ref_name }}
+          if-no-files-found: error
+          path: ${{ runner.temp }}/Hydra-BigPicture-release-assets/*

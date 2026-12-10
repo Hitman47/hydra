@@ -207,8 +207,14 @@ export default function LibraryPage() {
     selectedPlatforms
   );
 
-  const activeSelectedSources = getAvailableSelectedLibrarySources(selectedSources, availableSources);
-  const activeSelectedPlatforms = getAvailableSelectedLibraryPlatforms(selectedPlatforms, availablePlatforms);
+  const activeSelectedSources =
+    activeFilterTab === "classics"
+      ? []
+      : getAvailableSelectedLibrarySources(selectedSources, availableSources);
+  const activeSelectedPlatforms =
+    activeFilterTab === "moderns" || activeSelectedSources.length > 0
+      ? []
+      : getAvailableSelectedLibraryPlatforms(selectedPlatforms, availablePlatforms);
 
 
   const firstContentItemId =
@@ -466,6 +472,13 @@ export default function LibraryPage() {
     }
   }, [selectedPlatforms]);
 
+  // Remove legacy persisted state where both filter families were selected.
+  useEffect(() => {
+    if (activeSelectedSources.length > 0 && selectedPlatforms.length > 0) {
+      setSelectedPlatforms([]);
+    }
+  }, [activeSelectedSources.length, selectedPlatforms]);
+
   if (library.length === 0 && lastPlayedGames.length === 0) {
     return (
       <section className="library-page">
@@ -509,10 +522,16 @@ export default function LibraryPage() {
             collections={collections}
             availableSources={availableSources}
             selectedSources={activeSelectedSources}
-            onSelectedSourcesChange={setSelectedSources}
+            onSelectedSourcesChange={(sources) => {
+              setSelectedSources(sources);
+              if (sources.length > 0) setSelectedPlatforms([]);
+            }}
             availablePlatforms={availablePlatforms}
             selectedPlatforms={activeSelectedPlatforms}
-            onSelectedPlatformsChange={setSelectedPlatforms}
+            onSelectedPlatformsChange={(platforms) => {
+              setSelectedPlatforms(platforms);
+              if (platforms.length > 0) setSelectedSources([]);
+            }}
             firstContentItemId={firstContentItemId}
           />
 

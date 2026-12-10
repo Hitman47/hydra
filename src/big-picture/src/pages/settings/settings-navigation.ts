@@ -165,6 +165,8 @@ export const BIG_PICTURE_ITEM_FOCUS_IDS = {
   launchToLibraryPage: "big-picture-launch-to-library-page",
   enableSounds: "big-picture-enable-sounds",
   enableVirtualKeyboard: "big-picture-enable-virtual-keyboard",
+  virtualKeyboardLayout: "big-picture-virtual-keyboard-layout",
+  virtualKeyboardSize: "big-picture-virtual-keyboard-size",
   enableDiagnostics: "big-picture-enable-diagnostics",
 } as const;
 

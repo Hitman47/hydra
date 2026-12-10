@@ -7,6 +7,11 @@ import { scopeBigPictureCss } from "./vite-scope-big-picture-css";
 
 export default defineConfig(({ mode }) => ({
   root: resolve(__dirname),
+  define: {
+    "process.env.HYDRA_APP_VARIANT": JSON.stringify(
+      process.env.HYDRA_APP_VARIANT === "bigpicture" ? "bigpicture" : "official"
+    ),
+  },
   build: {
     outDir: resolve(__dirname, "../../dist/big-picture"),
     emptyOutDir: true,

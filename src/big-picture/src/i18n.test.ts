@@ -12,14 +12,17 @@ describe("Big Picture i18n resources", () => {
     const resourcesByLanguage = Object.fromEntries(
       await Promise.all(
         languages.map(async (language) => {
+          const localeFile = await readFile(
+            new URL(
+              `./locales/${language}/translation.json`,
+              import.meta.url
+            ),
+            "utf8"
+          );
           const locale = JSON.parse(
-            await readFile(
-              new URL(
-                `./locales/${language}/translation.json`,
-                import.meta.url
-              ),
-              "utf8"
-            )
+            localeFile.charCodeAt(0) === 0xfeff
+              ? localeFile.slice(1)
+              : localeFile
           ) as { format: Record<string, string> };
 
           return [language, locale.format];

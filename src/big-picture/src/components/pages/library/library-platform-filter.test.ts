@@ -41,16 +41,14 @@ describe("Big Picture Classics platform filters", () => {
     ]);
   });
 
-  it("filters selected LaunchBox platforms while retaining PC games", () => {
+  it("filters to selected LaunchBox platforms and excludes PC games", () => {
     const games = [ps1, ps2, steam];
-    assert.deepEqual(filterLibraryByPlatforms(games, ["Sony Playstation 2"]), [
-      ps2,
-    
-      { shop: "steam", platform: null },
-    ]);
-    assert.deepEqual(filterLibraryByPlatforms(games, []), [ps1, ps2,
-      { shop: "steam", platform: null },
-    ]);
+
+    assert.deepEqual(
+      filterLibraryByPlatforms(games, ["Sony Playstation 2"]),
+      [ps2]
+    );
+    assert.deepEqual(filterLibraryByPlatforms(games, []), games);
   });
 
   it("ignores malformed values and removes duplicates from storage", () => {

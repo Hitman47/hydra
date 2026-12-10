@@ -29,6 +29,9 @@ const mangleIdentifiers = (): Plugin => ({
 });
 
 const buildSeed = randomInt(2 ** 31);
+const appVariant = JSON.stringify(
+  process.env.HYDRA_APP_VARIANT === "bigpicture" ? "bigpicture" : "official"
+);
 
 const obfuscate = (): Plugin => ({
   name: "hydra:obfuscate",
@@ -73,6 +76,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     main: {
+      define: {
+        "process.env.HYDRA_APP_VARIANT": appVariant,
+      },
       build: {
         minify,
         sourcemap,
@@ -102,6 +108,9 @@ export default defineConfig(({ mode }) => {
     },
     bigPicture: {
       root: "src/big-picture",
+      define: {
+        "process.env.HYDRA_APP_VARIANT": appVariant,
+      },
       build: {
         outDir: "out/big-picture",
         rollupOptions: {
@@ -123,6 +132,9 @@ export default defineConfig(({ mode }) => {
       plugins: [svgr(), react(), csp],
     },
     renderer: {
+      define: {
+        "process.env.HYDRA_APP_VARIANT": appVariant,
+      },
       build: {
         minify,
         sourcemap,

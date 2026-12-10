@@ -4,6 +4,7 @@ import { SyncIcon } from "@primer/octicons-react";
 import { Link } from "../link/link";
 import "./auto-update-header.scss";
 import type { AppUpdaterEvent } from "@types";
+import { IS_BIG_PICTURE_BUILD } from "@shared/app-variant";
 
 export const releasesPageUrl =
   "https://github.com/hydralauncher/hydra/releases/latest";
@@ -20,6 +21,9 @@ export function AutoUpdateSubHeader() {
   };
 
   useEffect(() => {
+    // The dedicated Big Picture renderer owns update checks for this app variant.
+    if (IS_BIG_PICTURE_BUILD) return;
+
     const unsubscribe = window.electron.onAutoUpdaterEvent(
       (event: AppUpdaterEvent) => {
         if (event.type == "update-available") {

@@ -424,6 +424,7 @@ export function LibraryFilters({
               filterLabel={t("Sources")}
               allLabel={t("library_sources_all")}
               isPlatformFilter={false}
+              singleSelect
               navigationOverrides={sourceFilterNavigationOverrides}
             />
           ) : null}
