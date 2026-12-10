@@ -1,0 +1,121 @@
+name: Hydra Big Picture
+
+on:
+  push:
+    branches:
+      - fix/catalogue-local-executable-and-library-filter
+    tags:
+      - "v4.*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: big-picture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows build, tests and packaging
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      HYDRA_APP_VARIANT: bigpicture
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+          cache: yarn
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check prebuilt torrent bridge
+        run: node scripts/torrent-bridge-prebuilt.cjs check
+
+      - name: Install dependencies and build native addon
+        run: corepack yarn install --frozen-lockfile
+
+      - name: Verify release tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        shell: pwsh
+        run: |
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $expectedTag = "v$packageVersion"
+          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
+            throw "Release tag $env:GITHUB_REF_NAME does not match package version $expectedTag."
+          }
+
+      - name: Run focused regression tests
+        run: node --import ./scripts/register-ts-node.mjs --test src/big-picture/src/components/pages/library/library-source-filter.test.ts src/shared/library-source.test.ts src/main/helpers/local-catalogue-game.test.ts src/main/services/steam-integration/steam-store-session.test.ts src/main/services/steam-integration/steam-web-api.test.ts src/main/services/steam-integration/steam-sync-snapshot.test.ts src/main/services/steam-integration/steam-startup-sync.test.ts src/main/services/download/epic-download-manager.test.ts
+
+      - name: Typecheck and build application
+        run: corepack yarn build
+
+      - name: Package Big Picture for CI
+        if: "!startsWith(github.ref, 'refs/tags/v4.')"
+        run: corepack yarn electron-builder --win --config electron-builder.bigpicture.yml --publish never
+
+      - name: Publish tagged Big Picture build as a draft release
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        run: corepack yarn electron-builder --win --config electron-builder.bigpicture.yml --publish onTag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify published release files
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $requiredFiles = @(
+            "Hydra-BigPicture-$version-setup.exe",
+            "Hydra-BigPicture-$version-portable.exe",
+            "latest.yml"
+          )
+          foreach ($file in $requiredFiles) {
+            $path = Join-Path "dist" $file
+            if (-not (Test-Path $path)) {
+              throw "Expected release file was not generated: $path"
+            }
+          }
+          if (-not (Get-ChildItem "dist" -Filter "*.blockmap" -File)) {
+            throw "No NSIS blockmap was generated."
+          }
+          Get-ChildItem "dist" -File | Where-Object {
+            $_.Name -match "Hydra-BigPicture|latest.yml|blockmap"
+          } | Select-Object Name, Length
+
+      - name: Upload CI build artifacts
+        if: "!startsWith(github.ref, 'refs/tags/v4.')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hydra-BigPicture-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            dist/Hydra-BigPicture-*-setup.exe
+            dist/Hydra-BigPicture-*-portable.exe
+            dist/*.blockmap
+
+      - name: Keep release build artifacts for review
+        if: startsWith(github.ref, 'refs/tags/v4.')
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hydra-BigPicture-release-${{ github.ref_name }}
+          if-no-files-found: error
+          path: |
+            dist/Hydra-BigPicture-*-setup.exe
+            dist/Hydra-BigPicture-*-portable.exe
+            dist/latest.yml
+            dist/*.blockmap
