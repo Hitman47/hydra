@@ -266,6 +266,10 @@ export function BigPictureSettingsSection({
   >(
     () => [
       {
+        value: "compact",
+        label: t("settings_virtual_keyboard_size_compact"),
+      },
+      {
         value: "standard",
         label: t("settings_virtual_keyboard_size_standard"),
       },

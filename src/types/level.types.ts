@@ -191,7 +191,11 @@ export type BigPictureDiagnosticsPosition =
   | "bottom-right";
 
 export type BigPictureVirtualKeyboardLayout = "azerty" | "qwerty";
-export type BigPictureVirtualKeyboardSize = "standard" | "large" | "extra-large";
+export type BigPictureVirtualKeyboardSize =
+  | "compact"
+  | "standard"
+  | "large"
+  | "extra-large";
 
 export interface DownloadDirectoryPreference {
   path: string;

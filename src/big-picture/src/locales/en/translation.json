@@ -799,6 +799,7 @@
     "settings_virtual_keyboard_layout_azerty": "AZERTY (French)",
     "settings_virtual_keyboard_layout_qwerty": "QWERTY",
     "settings_virtual_keyboard_size": "Keyboard size",
+    "settings_virtual_keyboard_size_compact": "Compact",
     "settings_virtual_keyboard_size_standard": "Standard",
     "settings_virtual_keyboard_size_large": "Large",
     "settings_virtual_keyboard_size_extra_large": "Extra large",

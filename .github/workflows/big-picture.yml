@@ -59,7 +59,7 @@ jobs:
           }
 
       - name: Run focused regression tests
-        run: node --import ./scripts/register-ts-node.mjs --test src/big-picture/src/components/pages/library/library-source-filter.test.ts src/shared/library-source.test.ts src/main/helpers/local-catalogue-game.test.ts src/main/services/steam-integration/steam-store-session.test.ts src/main/services/steam-integration/steam-web-api.test.ts src/main/services/steam-integration/steam-sync-snapshot.test.ts src/main/services/steam-integration/steam-startup-sync.test.ts src/main/services/download/epic-download-manager.test.ts
+        run: node --import ./scripts/register-ts-node.mjs --test src/big-picture/src/components/pages/library/library-source-filter.test.ts src/shared/library-source.test.ts src/main/helpers/local-catalogue-game.test.ts src/main/services/steam-integration/steam-store-session.test.ts src/main/services/steam-integration/steam-web-api.test.ts src/main/services/steam-integration/steam-sync-snapshot.test.ts src/main/services/steam-integration/steam-startup-sync.test.ts src/main/services/download/epic-download-manager.test.ts src/big-picture/src/components/common/virtual-keyboard/sizing.test.ts
 
       - name: Typecheck and build application
         run: corepack yarn build

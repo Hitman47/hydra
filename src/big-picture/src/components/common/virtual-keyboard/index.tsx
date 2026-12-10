@@ -37,6 +37,7 @@ import {
   useVirtualKeyboardStore,
 } from "../../../stores";
 import { GamepadButtonType, type ScreenActions } from "../../../types";
+import { getVirtualKeyboardDimensions } from "./sizing";
 
 type EditableTarget = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
 
@@ -68,15 +69,6 @@ type VirtualKeyboardKeyPosition = {
 
 const VIRTUAL_KEYBOARD_LAYER_ID = "big-picture-virtual-keyboard-layer";
 const VIRTUAL_KEYBOARD_REGION_ID = "big-picture-virtual-keyboard";
-const VIRTUAL_KEYBOARD_MAX_WIDTH_BY_SIZE: Record<
-  BigPictureVirtualKeyboardSize,
-  number
-> = {
-  standard: 1200,
-  large: 1440,
-  "extra-large": 1600,
-};
-const VIRTUAL_KEYBOARD_HORIZONTAL_GUTTER = 64;
 const VIRTUAL_KEYBOARD_FALLBACK_DOCK_HEIGHT = 480;
 const VIRTUAL_KEYBOARD_SETTLE_DELAY_MS = 250;
 const VIRTUAL_KEYBOARD_SUBMIT_ON_ENTER_ANCHOR =
@@ -754,6 +746,18 @@ export function VirtualKeyboardProvider() {
     userPreferences?.bigPictureVirtualKeyboardLayout ?? "azerty";
   const virtualKeyboardSize: BigPictureVirtualKeyboardSize =
     userPreferences?.bigPictureVirtualKeyboardSize ?? "large";
+  const [viewportSize, setViewportSize] = useState(() => {
+    if (!IS_BROWSER) return { width: 1920, height: 1080 };
+
+    return {
+      width: globalThis.window.innerWidth,
+      height: globalThis.window.innerHeight,
+    };
+  });
+  const keyboardDimensions = useMemo(
+    () => getVirtualKeyboardDimensions(virtualKeyboardSize, viewportSize),
+    [virtualKeyboardSize, viewportSize]
+  );
   const currentFocusId = useNavigationStore((state) => state.currentFocusId);
   const { setFocus } = useNavigationActions();
   const setVirtualKeyboardTarget = useVirtualKeyboardStore(
@@ -779,6 +783,24 @@ export function VirtualKeyboardProvider() {
   const isOpen = Boolean(target);
   const isVirtualKeyboardEnabled =
     userPreferences?.bigPictureVirtualKeyboardEnabled ?? true;
+
+  useEffect(() => {
+    if (!IS_BROWSER) return;
+
+    const updateViewportSize = () => {
+      setViewportSize({
+        width: globalThis.window.innerWidth,
+        height: globalThis.window.innerHeight,
+      });
+    };
+
+    globalThis.window.addEventListener("resize", updateViewportSize);
+
+    return () => {
+      globalThis.window.removeEventListener("resize", updateViewportSize);
+    };
+  }, []);
+
   const shouldRestoreNavigationFocusOnUnmount = useCallback(
     () => shouldRestoreNavigationFocusOnUnmountRef.current,
     []
@@ -1399,13 +1421,17 @@ export function VirtualKeyboardProvider() {
     const updateSideInset = () => {
       const anchorRect = sideAnchor.getBoundingClientRect();
       const viewportWidth = globalThis.window.innerWidth;
-      const centeredWidth = Math.min(
-        VIRTUAL_KEYBOARD_MAX_WIDTH_BY_SIZE[virtualKeyboardSize],
-        viewportWidth - VIRTUAL_KEYBOARD_HORIZONTAL_GUTTER
-      );
+      const measuredDockHeight =
+        dockRef.current?.getBoundingClientRect().height ?? 0;
+      const dockHeight =
+        measuredDockHeight > 0
+          ? measuredDockHeight
+          : keyboardDimensions.estimatedDockHeight;
+      lastDockHeightRef.current = dockHeight;
+
+      const centeredWidth = keyboardDimensions.maxWidth;
       const centeredLeft = (viewportWidth - centeredWidth) / 2;
-      const centeredTop =
-        globalThis.window.innerHeight - lastDockHeightRef.current;
+      const centeredTop = globalThis.window.innerHeight - dockHeight;
       const isCoveredWhenCentered =
         anchorRect.bottom > centeredTop &&
         anchorRect.right > centeredLeft &&
@@ -1428,7 +1454,7 @@ export function VirtualKeyboardProvider() {
       globalThis.window.removeEventListener("resize", updateSideInset);
       resizeObserver?.disconnect();
     };
-  }, [sideAnchor, virtualKeyboardSize]);
+  }, [keyboardDimensions, sideAnchor]);
 
   useEffect(() => {
     if (!target) return;
@@ -1507,7 +1533,19 @@ export function VirtualKeyboardProvider() {
             data-key-layout={virtualKeyboardLayout}
             style={
               {
-                "--virtual-keyboard-max-width": `${VIRTUAL_KEYBOARD_MAX_WIDTH_BY_SIZE[virtualKeyboardSize]}px`,
+                "--virtual-keyboard-max-width": `${keyboardDimensions.maxWidth}px`,
+                "--virtual-keyboard-key-height": `${keyboardDimensions.keyHeight}px`,
+                "--virtual-keyboard-key-font-size": `${keyboardDimensions.keyFontSize}px`,
+                "--virtual-keyboard-key-gap": `${keyboardDimensions.keyGap}px`,
+                "--virtual-keyboard-card-gap": `${keyboardDimensions.cardGap}px`,
+                "--virtual-keyboard-card-padding": `${keyboardDimensions.cardPadding}px`,
+                "--virtual-keyboard-dock-padding-x": `${keyboardDimensions.dockPaddingX}px`,
+                "--virtual-keyboard-dock-padding-y": `${keyboardDimensions.dockPaddingY}px`,
+                "--virtual-keyboard-key-padding-x": `${keyboardDimensions.keyPaddingX}px`,
+                "--virtual-keyboard-key-radius": `${keyboardDimensions.keyRadius}px`,
+                "--virtual-keyboard-shortcut-height": `${keyboardDimensions.shortcutHeight}px`,
+                "--virtual-keyboard-shortcut-font-size": `${keyboardDimensions.shortcutFontSize}px`,
+                "--virtual-keyboard-shortcut-padding-x": `${keyboardDimensions.shortcutPaddingX}px`,
                 ...(sideInset === null
                   ? {}
                   : {
