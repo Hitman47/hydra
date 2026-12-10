@@ -20,7 +20,9 @@ describe("Big Picture i18n resources", () => {
             "utf8"
           );
           const locale = JSON.parse(
-            localeFile.replace(/^\\uFEFF/, "")
+            localeFile.charCodeAt(0) === 0xfeff
+              ? localeFile.slice(1)
+              : localeFile
           ) as { format: Record<string, string> };
 
           return [language, locale.format];
