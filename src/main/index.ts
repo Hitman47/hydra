@@ -61,6 +61,7 @@ import {
   resumeEpicPlaytime,
 } from "./services/epic";
 import { removeAppImageLibraryPath } from "./helpers/remove-appimage-library-path";
+import { SoluceSwitcherBridge } from "./services/soluce-switcher-bridge";
 
 if (process.platform === "linux") removeAppImageLibraryPath();
 
@@ -206,6 +207,15 @@ const initializeApp = async () => {
   } catch (error) {
     logger.error("Failed to load app state during startup", error);
   }
+
+  // Optional local IPC integration. SoluceSwitcher can identify a Hydra-managed
+  // foreground process without relying on executable-name heuristics.
+  if (process.platform === "win32") {
+    await SoluceSwitcherBridge.start().catch((error) => {
+      logger.warn("SoluceSwitcher bridge could not be started", error);
+    });
+  }
+
   // Optional integration failures must not interrupt launcher startup.
   await initializeEpicIntegration().catch((error) => {
     logger.warn("Epic integration initialization unavailable", error);
@@ -480,6 +490,9 @@ app.on("before-quit", async (e) => {
     DownloadOrchestrator.cancelPendingDebridPreparations();
     PowerSaveBlockerManager.reset();
     ScreenshotInputService.shutdown();
+    await SoluceSwitcherBridge.stop().catch((error) => {
+      logger.warn("SoluceSwitcher bridge shutdown failed", error);
+    });
     try {
       await DownloadManager.pauseDownload();
     } catch (error) {
