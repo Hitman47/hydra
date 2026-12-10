@@ -9,7 +9,8 @@
   overflow: hidden;
   display: flex;
   justify-content: center;
-  padding: var(--virtual-keyboard-dock-padding-y, 12px)
+  padding:
+    var(--virtual-keyboard-dock-padding-y, 12px)
     var(--virtual-keyboard-dock-padding-x, 32px);
   box-sizing: border-box;
 
@@ -40,9 +41,7 @@
   gap: var(--virtual-keyboard-card-gap, 12px);
   width: min(
     var(--virtual-keyboard-max-width, 1200px),
-    calc(
-      100vw - (var(--virtual-keyboard-dock-padding-x, 32px) * 2)
-    )
+    calc(100vw - (var(--virtual-keyboard-dock-padding-x, 32px) * 2))
   );
   padding: var(--virtual-keyboard-card-padding, 16px);
   border: 1px solid var(--secondary-border);
@@ -68,10 +67,12 @@
 }
 
 .virtual-keyboard__key {
-  grid-column: var(--virtual-keyboard-key-column) / span
-    var(--virtual-keyboard-key-column-span);
-  grid-row: var(--virtual-keyboard-key-row) / span
-    var(--virtual-keyboard-key-row-span);
+  grid-column:
+    var(--virtual-keyboard-key-column) / span
+      var(--virtual-keyboard-key-column-span);
+  grid-row:
+    var(--virtual-keyboard-key-row) / span
+      var(--virtual-keyboard-key-row-span);
   width: 100%;
   min-width: 0;
   height: 100%;
