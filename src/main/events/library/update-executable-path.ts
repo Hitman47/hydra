@@ -48,7 +48,7 @@ const updateExecutablePath = async (
     const baseGame =
       currentGame ??
       (shop === "steam" || shop === "epic"
-        ? createLocalCatalogueGameRecord(shop, objectId, cachedAssets)
+        ? createLocalCatalogueGameRecord(shop, objectId, cachedAssets ?? null)
         : null);
     if (!baseGame) return null;
 
