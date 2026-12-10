@@ -8,7 +8,8 @@
 
 /**
  * Reads a stored Big Picture source selection. Unknown values and duplicates
- * are ignored, and the result always follows the shared source registry order.
+ * are ignored. Legacy multi-source selections are cleared because the UI now
+ * treats a storefront as a single active filter.
  */
 export function parseStoredBigPictureLibrarySources(
   value: string | null
@@ -20,7 +21,10 @@ export function parseStoredBigPictureLibrarySources(
     if (!Array.isArray(parsed)) return [];
 
     const selected = new Set(parsed.filter(isLibrarySource));
-    return LIBRARY_SOURCES.filter((source) => selected.has(source));
+    const ordered = LIBRARY_SOURCES.filter((source) => selected.has(source));
+
+    // Do not let a legacy multi-select preference silently include other stores.
+    return ordered.length === 1 ? ordered : [];
   } catch {
     return [];
   }

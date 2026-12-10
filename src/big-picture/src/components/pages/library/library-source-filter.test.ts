@@ -80,10 +80,17 @@ test("returns every game when neither source nor platform is selected", () => {
 test("a source selection returns no result for a LaunchBox-only library", () => {
   assert.deepEqual(filterLibraryBySources([classicsGame], ["epic"]), []);
 });
-test("parses stored sources defensively and keeps registry order", () => {
+test("keeps a single valid stored source selection", () => {
   assert.deepEqual(
-    parseStoredBigPictureLibrarySources('["epic", "steam", "steam", "unknown"]'),
-    ["steam", "epic"]
+    parseStoredBigPictureLibrarySources('["epic", "unknown", "epic"]'),
+    ["epic"]
+  );
+});
+
+test("clears legacy multi-source selections instead of combining stores", () => {
+  assert.deepEqual(
+    parseStoredBigPictureLibrarySources('["epic", "steam", "hydra"]'),
+    []
   );
 });
 
