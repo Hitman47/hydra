@@ -51,14 +51,25 @@ test("filters to the selected LaunchBox platform and excludes PC games", () => {
   );
 });
 
-test("combines selected sources and platforms as a category union", () => {
+test("a selected PC source takes precedence over a stale Classics platform selection", () => {
   assert.deepEqual(
     filterLibraryBySourcesAndPlatforms(
       games,
       ["epic"],
       ["Sony Playstation 2"]
     ),
-    [epicGame, classicsGame]
+    [epicGame]
+  );
+});
+
+test("a Classics platform selection applies when no PC source is selected", () => {
+  assert.deepEqual(
+    filterLibraryBySourcesAndPlatforms(
+      games,
+      [],
+      ["Sony Playstation 2"]
+    ),
+    [classicsGame]
   );
 });
 

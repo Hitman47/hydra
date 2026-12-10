@@ -137,9 +137,10 @@ export function filterLibraryBySources<TGame extends LibrarySourceGame>(
 }
 
 /**
- * Applies source and platform selections to the same library view.
- * A single active filter restricts the result to its own game category.
- * When both are active, matching PC games OR matching LaunchBox games remain.
+ * Applies the two mutually exclusive filter families to the same library view.
+ * A selected PC source takes precedence over any stale Classics platform
+ * selection, so a saved platform preference cannot leak classics into Epic or
+ * Steam results. The UI clears the other family when a new filter is chosen.
  */
 export function filterLibraryBySourcesAndPlatforms<
   TGame extends LibrarySourceGame,
@@ -148,29 +149,9 @@ export function filterLibraryBySourcesAndPlatforms<
   selectedSources: readonly LibrarySource[],
   selectedPlatforms: readonly string[]
 ): TGame[] {
-  if (selectedSources.length === 0) {
-    return filterLibraryByPlatforms(games, selectedPlatforms);
-  }
-
-  if (selectedPlatforms.length === 0) {
+  if (selectedSources.length > 0) {
     return filterLibraryBySources(games, selectedSources);
   }
 
-  const selectedSourcesSet = new Set(selectedSources);
-  const selectedPlatformsSet = new Set(selectedPlatforms);
-
-  return games.filter((game) =>
-    (game.members ?? [game]).some((member) => {
-      if (member.shop === "launchbox") {
-        return (
-          typeof member.platform === "string" &&
-          selectedPlatformsSet.has(member.platform.trim())
-        );
-      }
-
-      return getLibraryGameSources(member).some((source) =>
-        selectedSourcesSet.has(source)
-      );
-    })
-  );
+  return filterLibraryByPlatforms(games, selectedPlatforms);
 }
