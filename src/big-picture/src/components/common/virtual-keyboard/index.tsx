@@ -149,11 +149,11 @@ function createAlphabeticKeyLayout(
 const AZERTY_KEY_LAYOUT = createAlphabeticKeyLayout(
   "azertyuiop",
   "qsdfghjklm",
-  "wxcvbnm,."
+  "wxcvbn,;:"
 );
 const QWERTY_KEY_LAYOUT = createAlphabeticKeyLayout(
   "qwertyuiop",
-  "asdfghjkl/",
+  "asdfghjkl;",
   "zxcvbnm,."
 );
 
