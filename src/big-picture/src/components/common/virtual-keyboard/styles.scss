@@ -9,8 +9,7 @@
   overflow: hidden;
   display: flex;
   justify-content: center;
-  padding:
-    var(--virtual-keyboard-dock-padding-y, 12px)
+  padding: var(--virtual-keyboard-dock-padding-y, 12px)
     var(--virtual-keyboard-dock-padding-x, 32px);
   box-sizing: border-box;
 
@@ -67,12 +66,10 @@
 }
 
 .virtual-keyboard__key {
-  grid-column:
-    var(--virtual-keyboard-key-column) / span
-      var(--virtual-keyboard-key-column-span);
-  grid-row:
-    var(--virtual-keyboard-key-row) / span
-      var(--virtual-keyboard-key-row-span);
+  grid-column: var(--virtual-keyboard-key-column) / span
+    var(--virtual-keyboard-key-column-span);
+  grid-row: var(--virtual-keyboard-key-row) / span
+    var(--virtual-keyboard-key-row-span);
   width: 100%;
   min-width: 0;
   height: 100%;
