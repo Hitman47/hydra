@@ -1,5 +1,6 @@
 import { is } from "@electron-toolkit/utils";
 import { isStaging } from "@main/constants";
+import { APP_PROTOCOL } from "@shared/app-variant";
 import { db, gamesSublevel, levelKeys } from "@main/level";
 import icon from "@resources/icon.png?asset";
 import trayIconDark from "@resources/tray-icon-dark.png?asset";
@@ -1158,14 +1159,14 @@ export class WindowManager {
     closeWindow: () => void
   ) {
     contents.on("will-navigate", (_event, url) => {
-      if (url.startsWith("hydralauncher://auth")) {
+      if (url.startsWith("hydralauncher://auth") || url.startsWith(`${APP_PROTOCOL}://auth`)) {
         closeWindow();
 
         HydraApi.handleExternalAuth(url);
         return;
       }
 
-      if (url.startsWith("hydralauncher://update-account")) {
+      if (url.startsWith("hydralauncher://update-account") || url.startsWith(`${APP_PROTOCOL}://update-account`)) {
         closeWindow();
 
         WindowManager.sendToAppWindows("on-account-updated");

@@ -1,3 +1,4 @@
+import "./configure-app-identity";
 import {
   app,
   BrowserWindow,
@@ -61,6 +62,11 @@ import {
   resumeEpicPlaytime,
 } from "./services/epic";
 import { removeAppImageLibraryPath } from "./helpers/remove-appimage-library-path";
+import {
+  APP_PROTOCOL,
+  APP_USER_MODEL_ID,
+  IS_BIG_PICTURE_BUILD,
+} from "@shared/app-variant";
 
 if (process.platform === "linux") removeAppImageLibraryPath();
 
@@ -70,11 +76,13 @@ crashReporter.start({
 
 const { autoUpdater } = updater;
 
-autoUpdater.setFeedURL({
-  provider: "github",
-  owner: "hydralauncher",
-  repo: "hydra",
-});
+if (!IS_BIG_PICTURE_BUILD) {
+  autoUpdater.setFeedURL({
+    provider: "github",
+    owner: "hydralauncher",
+    repo: "hydra",
+  });
+}
 
 autoUpdater.logger = logger;
 
@@ -97,7 +105,16 @@ i18n.init({
   },
 });
 
-const PROTOCOL = "hydralauncher";
+const PROTOCOL = APP_PROTOCOL;
+const SUPPORTED_PROTOCOLS = [
+  PROTOCOL,
+  "hydralauncher",
+  "hydralauncher-bigpicture",
+];
+const isSupportedDeepLink = (argument: string) =>
+  SUPPORTED_PROTOCOLS.some((protocolName) =>
+    argument.startsWith(`${protocolName}://`)
+  );
 
 // Register the custom schemes as privileged so the renderer can fetch them
 // (supportFetchAPI) and use the results on a canvas without tainting it
@@ -125,7 +142,7 @@ if (process.defaultApp) {
 
 const initializeApp = async () => {
   refreshPortableShortcutLauncher();
-  electronApp.setAppUserModelId("gg.hydralauncher.hydra");
+  electronApp.setAppUserModelId(APP_USER_MODEL_ID);
 
   logger.info("Crash dumps directory", app.getPath("crashDumps"));
 
@@ -231,9 +248,8 @@ const initializeApp = async () => {
   if (language) i18n.changeLanguage(language);
 
   // Check if starting from a "run" deep link - don't show main window in that case
-  const deepLinkArg = process.argv.find((arg) =>
-    arg.startsWith("hydralauncher://")
-  );
+  const deepLinkArg = process.argv.find(isSupportedDeepLink);
+
   const forceBigPicture = process.argv.includes("--big-picture");
 
   await loadSocialWindowsBounds();
@@ -413,9 +429,8 @@ const handleDeepLinkPath = (uri?: string) => {
 };
 
 app.on("second-instance", (_event, commandLine) => {
-  const deepLink = commandLine.find((arg) =>
-    arg.startsWith("hydralauncher://")
-  );
+  const deepLink = commandLine.find(isSupportedDeepLink);
+
   const forceBigPicture = commandLine.includes("--big-picture");
 
   // Check if this is a "run" deep link - don't show main window in that case

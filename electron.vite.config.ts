@@ -73,6 +73,11 @@ export default defineConfig(({ mode }) => {
 
   return {
     main: {
+      define: {
+        "process.env.HYDRA_APP_VARIANT": JSON.stringify(
+          process.env.HYDRA_APP_VARIANT === "bigpicture" ? "bigpicture" : "official"
+        ),
+      },
       build: {
         minify,
         sourcemap,
