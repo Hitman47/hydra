@@ -27,7 +27,7 @@
     );
 
     .virtual-keyboard {
-      width: min(1200px, 100%);
+      width: min(var(--virtual-keyboard-max-width, 1200px), 100%);
     }
   }
 }
@@ -37,7 +37,10 @@
   display: flex;
   flex-direction: column;
   gap: calc(var(--spacing-unit) * 3);
-  width: min(1200px, calc(100vw - (var(--spacing-unit) * 16)));
+  width: min(
+    var(--virtual-keyboard-max-width, 1200px),
+    calc(100vw - (var(--spacing-unit) * 16))
+  );
   padding: calc(var(--spacing-unit) * 4);
   border: 1px solid var(--secondary-border);
   border-radius: calc(var(--spacing-unit) * 4);
@@ -114,6 +117,30 @@
   pointer-events: none;
 }
 
+.virtual-keyboard-dock[data-size="large"] {
+  .virtual-keyboard__keys {
+    grid-auto-rows: minmax(84px, auto);
+    gap: calc(var(--spacing-unit) * 2);
+  }
+
+  .virtual-keyboard__key {
+    min-height: 84px;
+    font-size: 23px;
+  }
+}
+
+.virtual-keyboard-dock[data-size="extra-large"] {
+  .virtual-keyboard__keys {
+    grid-auto-rows: minmax(100px, auto);
+    gap: calc(var(--spacing-unit) * 2.5);
+  }
+
+  .virtual-keyboard__key {
+    min-height: 100px;
+    font-size: 27px;
+  }
+}
+
 @media (max-width: 960px) {
   .virtual-keyboard-dock {
     padding: calc(var(--spacing-unit) * 2) calc(var(--spacing-unit) * 4)
@@ -140,6 +167,30 @@
     padding-inline: var(--spacing-unit);
     font-size: 9px;
     line-height: 18px;
+  }
+
+  .virtual-keyboard-dock[data-size="large"] {
+    .virtual-keyboard__keys {
+      grid-auto-rows: minmax(74px, auto);
+      gap: calc(var(--spacing-unit) * 1.5);
+    }
+
+    .virtual-keyboard__key {
+      min-height: 74px;
+      font-size: 20px;
+    }
+  }
+
+  .virtual-keyboard-dock[data-size="extra-large"] {
+    .virtual-keyboard__keys {
+      grid-auto-rows: minmax(84px, auto);
+      gap: calc(var(--spacing-unit) * 1.5);
+    }
+
+    .virtual-keyboard__key {
+      min-height: 84px;
+      font-size: 23px;
+    }
   }
 }
 

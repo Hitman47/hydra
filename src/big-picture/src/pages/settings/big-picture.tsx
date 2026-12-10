@@ -1,6 +1,11 @@
 import "./big-picture.scss";
 
-import type { BigPictureDiagnosticsPosition, UserPreferences } from "@types";
+import type {
+  BigPictureDiagnosticsPosition,
+  BigPictureVirtualKeyboardLayout,
+  BigPictureVirtualKeyboardSize,
+  UserPreferences,
+} from "@types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -28,6 +33,8 @@ interface BigPictureForm {
   bigPictureLaunchToLibraryPage: boolean;
   bigPictureSoundsEnabled: boolean;
   bigPictureVirtualKeyboardEnabled: boolean;
+  bigPictureVirtualKeyboardLayout: BigPictureVirtualKeyboardLayout;
+  bigPictureVirtualKeyboardSize: BigPictureVirtualKeyboardSize;
   bigPictureDiagnosticsEnabled: boolean;
   bigPictureDiagnosticsPosition: BigPictureDiagnosticsPosition;
 }
@@ -45,6 +52,8 @@ const DEFAULT_FORM: BigPictureForm = {
   bigPictureLaunchToLibraryPage: false,
   bigPictureSoundsEnabled: true,
   bigPictureVirtualKeyboardEnabled: true,
+  bigPictureVirtualKeyboardLayout: "azerty",
+  bigPictureVirtualKeyboardSize: "large",
   bigPictureDiagnosticsEnabled: false,
   bigPictureDiagnosticsPosition: "bottom-center",
 };
@@ -60,6 +69,10 @@ const buildForm = (preferences: UserPreferences | null): BigPictureForm =>
         bigPictureSoundsEnabled: preferences.bigPictureSoundsEnabled ?? true,
         bigPictureVirtualKeyboardEnabled:
           preferences.bigPictureVirtualKeyboardEnabled ?? true,
+        bigPictureVirtualKeyboardLayout:
+          preferences.bigPictureVirtualKeyboardLayout ?? "azerty",
+        bigPictureVirtualKeyboardSize:
+          preferences.bigPictureVirtualKeyboardSize ?? "large",
         bigPictureDiagnosticsEnabled:
           preferences.bigPictureDiagnosticsEnabled ?? false,
         bigPictureDiagnosticsPosition:
@@ -122,6 +135,20 @@ export function BigPictureSettingsSection({
   const handleVirtualKeyboardChange = useCallback(
     (checked: boolean) => {
       updateUserPreferences({ bigPictureVirtualKeyboardEnabled: checked });
+    },
+    [updateUserPreferences]
+  );
+
+  const handleVirtualKeyboardLayoutChange = useCallback(
+    (layout: BigPictureVirtualKeyboardLayout) => {
+      updateUserPreferences({ bigPictureVirtualKeyboardLayout: layout });
+    },
+    [updateUserPreferences]
+  );
+
+  const handleVirtualKeyboardSizeChange = useCallback(
+    (size: BigPictureVirtualKeyboardSize) => {
+      updateUserPreferences({ bigPictureVirtualKeyboardSize: size });
     },
     [updateUserPreferences]
   );
@@ -218,6 +245,70 @@ export function BigPictureSettingsSection({
     }));
   }, []);
 
+  const virtualKeyboardLayoutOptions = useMemo<
+    Array<DropdownSelectOption<BigPictureVirtualKeyboardLayout>>
+  >(
+    () => [
+      {
+        value: "azerty",
+        label: t("settings_virtual_keyboard_layout_azerty"),
+      },
+      {
+        value: "qwerty",
+        label: t("settings_virtual_keyboard_layout_qwerty"),
+      },
+    ],
+    [t]
+  );
+
+  const virtualKeyboardSizeOptions = useMemo<
+    Array<DropdownSelectOption<BigPictureVirtualKeyboardSize>>
+  >(
+    () => [
+      {
+        value: "standard",
+        label: t("settings_virtual_keyboard_size_standard"),
+      },
+      {
+        value: "large",
+        label: t("settings_virtual_keyboard_size_large"),
+      },
+      {
+        value: "extra-large",
+        label: t("settings_virtual_keyboard_size_extra_large"),
+      },
+    ],
+    [t]
+  );
+
+  const virtualKeyboardLayoutNavigationOverrides = useMemo<FocusOverrides>(
+    () => ({
+      up: {
+        type: "item",
+        itemId: BIG_PICTURE_ITEM_FOCUS_IDS.enableVirtualKeyboard,
+      },
+      down: {
+        type: "item",
+        itemId: BIG_PICTURE_ITEM_FOCUS_IDS.virtualKeyboardSize,
+      },
+    }),
+    []
+  );
+
+  const virtualKeyboardSizeNavigationOverrides = useMemo<FocusOverrides>(
+    () => ({
+      up: {
+        type: "item",
+        itemId: BIG_PICTURE_ITEM_FOCUS_IDS.virtualKeyboardLayout,
+      },
+      down: {
+        type: "item",
+        itemId: BIG_PICTURE_ITEM_FOCUS_IDS.enableDiagnostics,
+      },
+    }),
+    []
+  );
+
   const inputNavigationOverridesByFocusId = useMemo<
     Record<string, FocusOverrides>
   >(() => {
@@ -247,13 +338,15 @@ export function BigPictureSettingsSection({
                 }
               : {
                   type: "item",
-                  itemId: BIG_PICTURE_ITEM_FOCUS_IDS.enableDiagnostics,
+                  itemId: form.bigPictureVirtualKeyboardEnabled
+                    ? BIG_PICTURE_ITEM_FOCUS_IDS.virtualKeyboardLayout
+                    : BIG_PICTURE_ITEM_FOCUS_IDS.enableDiagnostics,
                 },
           } satisfies FocusOverrides,
         ];
       })
     );
-  }, [inputItems]);
+  }, [inputItems, form.bigPictureVirtualKeyboardEnabled]);
 
   const audioNavigationOverridesByFocusId = useMemo<
     Record<string, FocusOverrides>
@@ -329,7 +422,9 @@ export function BigPictureSettingsSection({
   >(() => {
     const previousFallback: FocusOverrideTarget = {
       type: "item",
-      itemId: BIG_PICTURE_ITEM_FOCUS_IDS.enableVirtualKeyboard,
+      itemId: form.bigPictureVirtualKeyboardEnabled
+        ? BIG_PICTURE_ITEM_FOCUS_IDS.virtualKeyboardSize
+        : BIG_PICTURE_ITEM_FOCUS_IDS.enableVirtualKeyboard,
     };
 
     return Object.fromEntries(
@@ -362,7 +457,11 @@ export function BigPictureSettingsSection({
         ];
       })
     );
-  }, [diagnosticsItems, form.bigPictureDiagnosticsEnabled]);
+  }, [
+    diagnosticsItems,
+    form.bigPictureDiagnosticsEnabled,
+    form.bigPictureVirtualKeyboardEnabled,
+  ]);
 
   const diagnosticsSelectNavigationOverrides = useMemo<FocusOverrides>(
     () => ({
@@ -459,6 +558,32 @@ export function BigPictureSettingsSection({
                 onChange={item.onChange}
               />
             ))}
+
+            <DropdownSelect
+              className="big-picture-settings-section__select"
+              label={t("settings_virtual_keyboard_layout")}
+              value={form.bigPictureVirtualKeyboardLayout}
+              options={virtualKeyboardLayoutOptions}
+              disabled={!form.bigPictureVirtualKeyboardEnabled}
+              focusId={BIG_PICTURE_ITEM_FOCUS_IDS.virtualKeyboardLayout}
+              focusNavigationOverrides={
+                virtualKeyboardLayoutNavigationOverrides
+              }
+              onValueChange={handleVirtualKeyboardLayoutChange}
+            />
+
+            <DropdownSelect
+              className="big-picture-settings-section__select"
+              label={t("settings_virtual_keyboard_size")}
+              value={form.bigPictureVirtualKeyboardSize}
+              options={virtualKeyboardSizeOptions}
+              disabled={!form.bigPictureVirtualKeyboardEnabled}
+              focusId={BIG_PICTURE_ITEM_FOCUS_IDS.virtualKeyboardSize}
+              focusNavigationOverrides={
+                virtualKeyboardSizeNavigationOverrides
+              }
+              onValueChange={handleVirtualKeyboardSizeChange}
+            />
           </div>
         </VerticalFocusGroup>
       </SettingsSection>

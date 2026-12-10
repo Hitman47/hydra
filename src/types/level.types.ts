@@ -190,6 +190,9 @@ export type BigPictureDiagnosticsPosition =
   | "bottom-center"
   | "bottom-right";
 
+export type BigPictureVirtualKeyboardLayout = "azerty" | "qwerty";
+export type BigPictureVirtualKeyboardSize = "standard" | "large" | "extra-large";
+
 export interface DownloadDirectoryPreference {
   path: string;
   createdAt: string;
@@ -245,6 +248,8 @@ export interface UserPreferences {
   createStartMenuShortcut?: boolean;
   bigPictureSoundsEnabled?: boolean;
   bigPictureVirtualKeyboardEnabled?: boolean;
+  bigPictureVirtualKeyboardLayout?: BigPictureVirtualKeyboardLayout;
+  bigPictureVirtualKeyboardSize?: BigPictureVirtualKeyboardSize;
   bigPictureDiagnosticsEnabled?: boolean;
   bigPictureDiagnosticsPosition?: BigPictureDiagnosticsPosition;
   maxDownloadSpeedBytesPerSecond?: number | null;
