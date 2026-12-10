@@ -225,6 +225,103 @@ const toForegroundProcesses = (
     appImagePath: process.environ?.APPIMAGE ?? null,
   }));
 
+
+// Narrow identity contract used by the local SoluceSwitcher bridge. It avoids
+// exposing Hydra's mutable database records over the IPC boundary.
+export interface HydraExternalGameIdentity {
+  title: string;
+  shop: Game["shop"];
+  objectId: string;
+  catalogueGame: Game["catalogueGame"] | null;
+  executablePath: string | null;
+  trackingExecutablePaths: string[];
+  processId: number | null;
+  steamAppId: string | null;
+}
+
+export const resolveHydraGameForProcess = async (
+  processId: number
+): Promise<HydraExternalGameIdentity | null> => {
+  if (process.platform !== "win32" || !Number.isSafeInteger(processId) || processId <= 0) {
+    return null;
+  }
+
+  const [games, nativeProcesses] = await Promise.all([
+    gamesSublevel.values().all(),
+    NativeAddon.listProcesses(),
+  ]);
+
+  if (nativeProcesses.length === 0) return null;
+
+  const candidates = games
+    .filter((game) => !game.isDeleted)
+    .map((game) => {
+      const gameKey = `${game.shop}:${game.objectId}`;
+      const trackingExecutablePaths = (game.trackingExecutablePaths ?? [])
+        .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+      const executablePaths = [
+        game.executablePath,
+        ...trackingExecutablePaths,
+      ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+
+      return {
+        game,
+        target: {
+          gameKey,
+          shop: game.shop,
+          objectId: game.objectId,
+          title: game.title,
+          processId: launchedGamePids.get(gameKey),
+          executablePaths,
+          winePrefixPath: null,
+          isEmulator: false,
+        } satisfies ScreenshotGameTarget,
+        trackingExecutablePaths,
+      };
+    })
+    .filter(({ target }) =>
+      target.processId !== undefined || target.executablePaths.length > 0
+    );
+
+  if (candidates.length === 0) return null;
+
+  const foreground = { processId };
+  const target = findForegroundGameTarget({
+    platform: "win32",
+    targets: candidates.map((candidate) => candidate.target),
+    foreground,
+    processes: toForegroundProcesses(nativeProcesses),
+  });
+
+  if (!target) return null;
+
+  const candidate = candidates.find(
+    (entry) => entry.target.gameKey === target.gameKey
+  );
+  if (!candidate) return null;
+
+  const { game, trackingExecutablePaths } = candidate;
+  const steamIdentity =
+    game.shop === "steam"
+      ? game.objectId
+      : game.catalogueGame?.shop === "steam"
+        ? game.catalogueGame.objectId
+        : null;
+
+  return {
+    title: game.title,
+    shop: game.shop,
+    objectId: game.objectId,
+    catalogueGame: game.catalogueGame ?? null,
+    executablePath: game.executablePath ?? null,
+    trackingExecutablePaths,
+    processId: target.processId ?? null,
+    steamAppId: steamIdentity && /^\\d+$/.test(steamIdentity)
+      ? steamIdentity
+      : null,
+  };
+};
+
 const describeForeground = (foreground: ForegroundWindowInfo | null) =>
   foreground && {
     processId: foreground.processId,
